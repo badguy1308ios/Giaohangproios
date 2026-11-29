@@ -352,11 +352,22 @@ class VtmanAccessibilityService : AccessibilityService() {
         val hasCurrentResult=resultStrings.any { VtmanFixedBlockParser.containsExpectedWaybill(it,mv) }
         if (!hasCurrentResult) {
             if (System.currentTimeMillis()<resultDeadline) { schedule(250); return }
-            val explicitlyEmpty = resultStrings.any {
-                it.trim().equals("không có dữ liệu", true) || it.trim().equals("không tìm thấy đơn", true)
-            }
+            val searchField = root.findSearch()
+            val searchText = searchField?.text?.toString().orEmpty()
+            searchField?.recycle()
+            val explicitlyEmpty = VtmanOrderReconciliation.confirmsEmpty(
+                mv, searchText, resultStrings, root.collectResultPositionedTexts().visibleWaybillCodes()
+            )
             if (explicitlyEmpty) skipNoDataAndContinue(mv)
             else retryCurrentOrFail(mv, "Chưa đọc được kết quả $mv; giữ lại mã để thử lại")
+            return
+        }
+
+        if (VtmanQueueController.currentAlreadyExists()) {
+            resetRetry(mv)
+            VtmanQueueController.skipExisting()
+            if (VtmanQueueController.nextWaybill() == null) completeAutoRun("Hoàn tất đối chiếu MVĐ")
+            else { mode = 2; schedule(250) }
             return
         }
 

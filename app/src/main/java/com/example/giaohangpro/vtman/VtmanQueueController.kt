@@ -29,6 +29,8 @@ object VtmanQueueController {
     private val queue = mutableListOf<String>()
     private val completed = linkedMapOf<String, VtmanOrderRecord>()
     private val skipped = mutableListOf<String>()
+    private val existingOrders = mutableSetOf<String>()
+    private val confirmedMissing = mutableSetOf<String>()
     private var index = 0
     private var active: VtmanOrderRecord? = null
     private var callPoint: CallPoint? = null
@@ -48,6 +50,7 @@ object VtmanQueueController {
 
     @Synchronized fun load(waybills: List<String>, preserveAutoLog: Boolean = false) {
         queue.clear()
+        existingOrders.clear()
         queue.addAll(waybills.map(String::trim).filter(String::isNotBlank).distinct())
         completed.clear(); skipped.clear(); index = 0; active = null; callPoint = null
         pendingAutoCount = 0; pendingDataExport = false; error = ""
@@ -60,6 +63,7 @@ object VtmanQueueController {
     }
 
     @Synchronized fun prepareAutoExport(count: Int) {
+        existingOrders.clear()
         queue.clear(); completed.clear(); skipped.clear()
         index = 0; active = null; callPoint = null; error = ""
         pendingDataExport = false
@@ -151,7 +155,10 @@ object VtmanQueueController {
         }
     }
 
-    @Synchronized fun requestDataExport(): Boolean {
+    @Synchronized fun requestDataExport(existingWaybills: List<String>): Boolean {
+        existingOrders.clear()
+        existingOrders.addAll(existingWaybills.map(VtmanOrderReconciliation::key))
+        queue.addAll(VtmanOrderReconciliation.missingFromQueue(queue, existingWaybills))
         if (queue.getOrNull(index) == null) {
             fail("Chưa có danh sách MVĐ để Export dữ liệu")
             return false
@@ -179,6 +186,24 @@ object VtmanQueueController {
     @Synchronized fun isAutoSession(): Boolean = autoLogEnabled
     @Synchronized fun hasResumableSession(): Boolean = autoLogEnabled && queue.getOrNull(index) != null
     @Synchronized fun nextWaybill(): String? = queue.getOrNull(index)
+    @Synchronized fun currentAlreadyExists(): Boolean =
+        nextWaybill()?.let { VtmanOrderReconciliation.key(it) in existingOrders } == true
+
+    @Synchronized fun skipExisting() {
+        val waybill = nextWaybill() ?: return
+        index++
+        active = null
+        error = ""
+        status = "$waybill đã có trong Chi tiết đơn · không lấy lại dữ liệu"
+        appendAutoLog(status)
+        persistCheckpoint()
+    }
+
+    @Synchronized fun pendingMissingOrders(): Set<String> = confirmedMissing.toSet()
+    @Synchronized fun acknowledgeMissingOrders(codes: Set<String>) {
+        confirmedMissing.removeAll(codes)
+        persistCheckpoint()
+    }
     @Synchronized fun setCallPoint(x: Float, y: Float) {
         callPoint = CallPoint(x, y)
         persistCheckpoint()
@@ -229,6 +254,10 @@ object VtmanQueueController {
 
     @Synchronized fun skipNoData(): String? {
         val waybill = queue.getOrNull(index) ?: return null
+        if (currentAlreadyExists()) {
+            confirmedMissing += VtmanOrderReconciliation.key(waybill)
+            appendAutoLog("$waybill · xác nhận không còn dữ liệu, xóa khỏi Chi tiết đơn")
+        }
         skipped += waybill
         index++
         active = null
@@ -298,10 +327,12 @@ object VtmanQueueController {
 
     private fun persistCheckpoint() {
         val context = appContext ?: return
-        val activeSession = pendingAutoCount > 0 || index < queue.size
+        val activeSession = pendingAutoCount > 0 || index < queue.size || confirmedMissing.isNotEmpty()
         val state = JSONObject().apply {
             put("active", activeSession)
             put("queue", JSONArray().apply { queue.forEach(::put) })
+            put("existingOrders", JSONArray().apply { existingOrders.forEach(::put) })
+            put("confirmedMissing", JSONArray().apply { confirmedMissing.forEach(::put) })
             put("completed", JSONArray().apply { completed.values.forEach { put(recordToJson(it)) } })
             put("skipped", JSONArray().apply { skipped.forEach(::put) })
             put("index", index)
@@ -325,6 +356,13 @@ object VtmanQueueController {
         runCatching {
             val state = JSONObject(raw)
             if (!state.optBoolean("active", false)) return
+            existingOrders.clear(); confirmedMissing.clear()
+            state.optJSONArray("existingOrders")?.let { values ->
+                for (i in 0 until values.length()) existingOrders += values.getString(i)
+            }
+            state.optJSONArray("confirmedMissing")?.let { values ->
+                for (i in 0 until values.length()) confirmedMissing += values.getString(i)
+            }
             queue.clear()
             state.optJSONArray("queue")?.let { values ->
                 for (i in 0 until values.length()) values.optString(i).takeIf(String::isNotBlank)?.let(queue::add)

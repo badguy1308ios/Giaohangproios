@@ -689,6 +689,7 @@ private fun VtmanExportScreen(vm: MainViewModel, onBack: () -> Unit) {
 
     LaunchedEffect(Unit) {
         while (true) {
+            vm.applyVtmanMissingOrders()
             snapshot = com.example.giaohangpro.vtman.VtmanQueueController.snapshot()
             val records = com.example.giaohangpro.vtman.VtmanQueueController.records()
             if (records.size > importedCount) {
@@ -914,6 +915,7 @@ private fun AutoExportScreen(vm: MainViewModel, onBack: () -> Unit) {
 
     LaunchedEffect(Unit) {
         while (true) {
+            vm.applyVtmanMissingOrders()
             snapshot = com.example.giaohangpro.vtman.VtmanQueueController.snapshot()
             val records = com.example.giaohangpro.vtman.VtmanQueueController.records()
             if (records.size > importedCount) {
@@ -1016,7 +1018,7 @@ private fun AutoExportScreen(vm: MainViewModel, onBack: () -> Unit) {
                                     android.net.Uri.parse("package:${context.packageName}")
                                 )
                             )
-                        !com.example.giaohangpro.vtman.VtmanQueueController.requestDataExport() -> Unit
+                        !com.example.giaohangpro.vtman.VtmanQueueController.requestDataExport(vm.orders.map { it.code }) -> Unit
                         else -> {
                             snapshot = com.example.giaohangpro.vtman.VtmanQueueController.snapshot()
                             // Bước 2 chỉ chuẩn bị queue + popup. Người dùng tự mở VTMan
@@ -1633,6 +1635,16 @@ class MainViewModel(application: android.app.Application) : androidx.lifecycle.A
         }
         if (n > 0) savePersistentData()
         return n
+    }
+
+    fun applyVtmanMissingOrders() {
+        val controller = com.example.giaohangpro.vtman.VtmanQueueController
+        val missing = controller.pendingMissingOrders()
+        if (missing.isEmpty()) return
+        val previous = orderState.toList()
+        orderState.removeAll { com.example.giaohangpro.vtman.VtmanOrderReconciliation.key(it.code) in missing }
+        if (savePersistentData(commitNow = true)) controller.acknowledgeMissingOrders(missing)
+        else { orderState.clear(); orderState.addAll(previous) }
     }
 
     fun deleteOrders(codes: Set<String>) {
