@@ -364,8 +364,19 @@ class VtmanAccessibilityService : AccessibilityService() {
         }
 
         if (VtmanQueueController.currentAlreadyExists()) {
+            val status = VtmanIconBlockParser.readStatus(root.collectResultElements(), mv)
+            if (status == null) {
+                if (System.currentTimeMillis() < resultDeadline) schedule(250)
+                else retryCurrentOrFail(mv, "Chưa đọc được trạng thái $mv; giữ nguyên đơn để thử lại")
+                return
+            }
+            if (resultStableSignature != status) {
+                resultStableSignature = status
+                schedule(180)
+                return
+            }
             resetRetry(mv)
-            VtmanQueueController.skipExisting()
+            VtmanQueueController.skipExisting(status)
             if (VtmanQueueController.nextWaybill() == null) completeAutoRun("Hoàn tất đối chiếu MVĐ")
             else { mode = 2; schedule(250) }
             return

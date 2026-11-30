@@ -14,6 +14,15 @@ object VtmanIconBlockParser {
     fun parse(nodes: List<VtmanElement>, waybill: String): VtmanOrderRecord? =
         parseCard(nodes, waybill)?.record
 
+    fun readStatus(nodes: List<VtmanElement>, waybill: String): String? {
+        val header = nodes.filter { VtmanFixedBlockParser.containsExpectedWaybill(it.text, waybill) }
+            .minByOrNull { it.bottom - it.top } ?: return null
+        val statuses = nodes.filter { it.top < header.bottom && it.bottom > header.top }
+            .flatMap { statusPattern.findAll(it.text).map { match -> "TT" + match.groupValues[1] }.toList() }
+            .distinct()
+        return statuses.singleOrNull()
+    }
+
     fun parseCard(nodes: List<VtmanElement>, waybill: String): VtmanParsedCard? {
         val header = nodes.filter { VtmanFixedBlockParser.containsExpectedWaybill(it.text, waybill) }
             .minByOrNull { it.bottom - it.top } ?: return null

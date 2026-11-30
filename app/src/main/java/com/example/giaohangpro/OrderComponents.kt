@@ -334,10 +334,8 @@ private fun OrderHeading(order: Order, delivered: Boolean, modifier: Modifier = 
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
-            if (!delivered) {
-                Text(normalizeOrderStatus(order.status), color = orderStatusColor(order.status),
-                    fontSize = 13.sp, fontWeight = FontWeight.Bold)
-            }
+            Text(normalizeOrderStatus(order.status), color = orderStatusColor(order.status),
+                fontSize = 13.sp, fontWeight = FontWeight.Bold)
             Text(order.amount, color = MoneyGreen, fontSize = 14.sp, fontWeight = FontWeight.Bold)
         }
     }

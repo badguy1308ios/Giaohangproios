@@ -31,6 +31,7 @@ object VtmanQueueController {
     private val skipped = mutableListOf<String>()
     private val existingOrders = mutableSetOf<String>()
     private val confirmedMissing = mutableSetOf<String>()
+    private val pendingStatuses = linkedMapOf<String, String>()
     private var index = 0
     private var active: VtmanOrderRecord? = null
     private var callPoint: CallPoint? = null
@@ -189,13 +190,20 @@ object VtmanQueueController {
     @Synchronized fun currentAlreadyExists(): Boolean =
         nextWaybill()?.let { VtmanOrderReconciliation.key(it) in existingOrders } == true
 
-    @Synchronized fun skipExisting() {
+    @Synchronized fun skipExisting(statusFromVtman: String? = null) {
         val waybill = nextWaybill() ?: return
+        if (statusFromVtman != null) pendingStatuses[VtmanOrderReconciliation.key(waybill)] = statusFromVtman
         index++
         active = null
         error = ""
         status = "$waybill đã có trong Chi tiết đơn · không lấy lại dữ liệu"
         appendAutoLog(status)
+        persistCheckpoint()
+    }
+
+    @Synchronized fun pendingOrderStatuses(): Map<String, String> = pendingStatuses.toMap()
+    @Synchronized fun acknowledgeOrderStatuses(applied: Map<String, String>) {
+        applied.forEach { (code, status) -> if (pendingStatuses[code] == status) pendingStatuses.remove(code) }
         persistCheckpoint()
     }
 
@@ -327,12 +335,13 @@ object VtmanQueueController {
 
     private fun persistCheckpoint() {
         val context = appContext ?: return
-        val activeSession = pendingAutoCount > 0 || index < queue.size || confirmedMissing.isNotEmpty()
+        val activeSession = pendingAutoCount > 0 || index < queue.size || confirmedMissing.isNotEmpty() || pendingStatuses.isNotEmpty()
         val state = JSONObject().apply {
             put("active", activeSession)
             put("queue", JSONArray().apply { queue.forEach(::put) })
             put("existingOrders", JSONArray().apply { existingOrders.forEach(::put) })
             put("confirmedMissing", JSONArray().apply { confirmedMissing.forEach(::put) })
+            put("pendingStatuses", JSONObject().apply { pendingStatuses.forEach { (code, status) -> put(code, status) } })
             put("completed", JSONArray().apply { completed.values.forEach { put(recordToJson(it)) } })
             put("skipped", JSONArray().apply { skipped.forEach(::put) })
             put("index", index)
@@ -357,6 +366,10 @@ object VtmanQueueController {
             val state = JSONObject(raw)
             if (!state.optBoolean("active", false)) return
             existingOrders.clear(); confirmedMissing.clear()
+            pendingStatuses.clear()
+            state.optJSONObject("pendingStatuses")?.let { values ->
+                values.keys().forEach { code -> pendingStatuses[code] = values.getString(code) }
+            }
             state.optJSONArray("existingOrders")?.let { values ->
                 for (i in 0 until values.length()) existingOrders += values.getString(i)
             }

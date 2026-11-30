@@ -1640,11 +1640,31 @@ class MainViewModel(application: android.app.Application) : androidx.lifecycle.A
     fun applyVtmanMissingOrders() {
         val controller = com.example.giaohangpro.vtman.VtmanQueueController
         val missing = controller.pendingMissingOrders()
-        if (missing.isEmpty()) return
+        val statuses = controller.pendingOrderStatuses()
+        if (missing.isEmpty() && statuses.isEmpty()) return
         val previous = orderState.toList()
         orderState.removeAll { com.example.giaohangpro.vtman.VtmanOrderReconciliation.key(it.code) in missing }
-        if (savePersistentData(commitNow = true)) controller.acknowledgeMissingOrders(missing)
-        else { orderState.clear(); orderState.addAll(previous) }
+        orderState.indices.forEach { i ->
+            statuses[com.example.giaohangpro.vtman.VtmanOrderReconciliation.key(orderState[i].code)]?.let {
+                orderState[i] = orderWithVtmanStatus(orderState[i], it)
+            }
+        }
+        if (savePersistentData(commitNow = true)) {
+            // Restore the saved route position; previously terminal orders without one join the end.
+            val reactivated = previous.filter { it.locallyDelivered || isTerminalOrderStatus(it.status) }.map { it.code }.toSet()
+            var routeChanged = false
+            buildDeliveryGroups(orderState, customerState).filter { group ->
+                group.orders.any { it.code in reactivated && !it.locallyDelivered && !isTerminalOrderStatus(it.status) }
+            }.forEach { group ->
+                val active = group.orders.filter { !it.locallyDelivered && !isTerminalOrderStatus(it.status) }
+                val stt = active.firstNotNullOfOrNull { routeSttState[it.code] }
+                    ?: ((routeSttState.values.maxOrNull() ?: 0) + 1)
+                active.filter { routeSttState[it.code] == null }.forEach { routeSttState[it.code] = stt; routeChanged = true }
+            }
+            if (routeChanged) { persistRouteStt(); if (!routeNumberingEnabled) enableRouteNumbering() }
+            controller.acknowledgeMissingOrders(missing)
+            controller.acknowledgeOrderStatuses(statuses)
+        } else { orderState.clear(); orderState.addAll(previous) }
     }
 
     fun deleteOrders(codes: Set<String>) {
