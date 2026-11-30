@@ -9,7 +9,7 @@ class VtmanQueueResumeTest {
     @Before fun beginSession() {
         VtmanQueueController.load(listOf("154069642893", "SGSIND09102026-01"))
         VtmanQueueController.setCallPoint(621.25f, 543.5f)
-        VtmanQueueController.requestDataExport()
+        VtmanQueueController.requestDataExport(emptyList())
         VtmanQueueController.consumePendingDataExport()
     }
 
@@ -19,7 +19,7 @@ class VtmanQueueResumeTest {
         VtmanQueueController.stage(VtmanOrderRecord("154069642893", phone = "0900000000"))
         VtmanQueueController.fail("Chưa đọc được địa chỉ")
         VtmanQueueController.clearActiveForRetry()
-        assertTrue(VtmanQueueController.requestDataExport())
+        assertTrue(VtmanQueueController.requestDataExport(emptyList()))
         assertTrue(VtmanQueueController.consumePendingDataExport())
         assertEquals(CallPoint(621.25f, 543.5f), VtmanQueueController.callPoint())
         assertEquals("154069642893", VtmanQueueController.nextWaybill())
