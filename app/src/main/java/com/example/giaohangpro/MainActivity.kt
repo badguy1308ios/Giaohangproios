@@ -639,7 +639,6 @@ private fun VtmanExportScreen(vm: MainViewModel, onBack: () -> Unit) {
     val context = LocalContext.current
     var waybills by remember { mutableStateOf("") }
     var snapshot by remember { mutableStateOf(com.example.giaohangpro.vtman.VtmanQueueController.snapshot()) }
-    var importedCount by remember { mutableIntStateOf(0) }
 
     fun currentCodes(): List<String> = waybills.lineSequence()
         .map(String::trim)
@@ -649,8 +648,7 @@ private fun VtmanExportScreen(vm: MainViewModel, onBack: () -> Unit) {
 
     fun loadQueue(codes: List<String>) {
         waybills = codes.joinToString("\n")
-        com.example.giaohangpro.vtman.VtmanQueueController.load(codes)
-        importedCount = 0
+        com.example.giaohangpro.vtman.VtmanQueueController.loadManual(codes)
         snapshot = com.example.giaohangpro.vtman.VtmanQueueController.snapshot()
     }
 
@@ -689,14 +687,11 @@ private fun VtmanExportScreen(vm: MainViewModel, onBack: () -> Unit) {
 
     LaunchedEffect(Unit) {
         while (true) {
-            vm.applyVtmanMissingOrders()
-            snapshot = com.example.giaohangpro.vtman.VtmanQueueController.snapshot()
-            val records = com.example.giaohangpro.vtman.VtmanQueueController.records()
-            if (records.size > importedCount) {
-                vm.importVtmanRecords(records.drop(importedCount))
-                importedCount = records.size
-            } else if (records.size < importedCount) {
-                importedCount = records.size
+            val controller = com.example.giaohangpro.vtman.VtmanQueueController
+            snapshot = controller.snapshot()
+            val records = controller.manualRecords()
+            if (records.isNotEmpty() && vm.importManualVtmanRecords(records)) {
+                controller.acknowledgeManualRecords(records)
             }
             kotlinx.coroutines.delay(400)
         }
@@ -817,7 +812,6 @@ private fun VtmanExportScreen(vm: MainViewModel, onBack: () -> Unit) {
                                 onClick = {
                                     waybills = ""
                                     com.example.giaohangpro.vtman.VtmanQueueController.load(emptyList())
-                                    importedCount = 0
                                     snapshot = com.example.giaohangpro.vtman.VtmanQueueController.snapshot()
                                     Toast.makeText(context, "Đã xóa toàn bộ MVĐ trong textbox", Toast.LENGTH_SHORT).show()
                                 },
@@ -1489,14 +1483,14 @@ class MainViewModel(application: android.app.Application) : androidx.lifecycle.A
 
     fun findCustomerByPhone(phone: String): Customer? = CustomerPhoneLookup(customerState.toList()).find(phone)
 
-    fun ensureCustomerFromImportedOrder(name: String, phone: String, address: String): Customer? {
+    fun ensureCustomerFromImportedOrder(name: String, phone: String, address: String, persist: Boolean = true): Customer? {
         val normalized = normalizeCustomerPhone(phone)
         if (normalized.isBlank()) return null
         findCustomerByPhone(phone)?.let { return it }
         val cleanName = name.trim().ifBlank { phone.trim() }
         val newId = (customerState.maxOfOrNull { it.id } ?: 0L) + 1L
         val created = Customer(id=newId,name=cleanName,phone=phone.trim(),address=address.trim(),initials=createInitials(cleanName))
-        customerState.add(created); savePersistentData(); return created
+        customerState.add(created); if (persist) savePersistentData(); return created
     }
 
     private fun persistStreetNames() {
@@ -1732,6 +1726,22 @@ class MainViewModel(application: android.app.Application) : androidx.lifecycle.A
         orderState.clear()
         orderState.addAll(old.sortedWith(compareBy<Order> { rank[it.code] ?: Int.MAX_VALUE }.thenBy { old.indexOf(it) }))
         savePersistentData()
+    }
+
+    fun importManualVtmanRecords(records: List<com.example.giaohangpro.vtman.VtmanOrderRecord>): Boolean {
+        val additions = com.example.giaohangpro.vtman.VtmanManualImport.newRecords(records, orderState.map { it.code })
+        if (additions.isEmpty()) return true
+        val previousOrders = orderState.toList()
+        val previousCustomers = customerState.toList()
+        additions.forEach { r ->
+            orderState.add(Order(code=r.waybill,customer=r.customer,phone=r.phone,address=r.address,item=r.goods,amount=r.cod,
+                tags=r.service.split(',', ' ').map(String::trim).filter(String::isNotBlank),shop=r.shop,status=normalizeOrderStatus(r.status)))
+            ensureCustomerFromImportedOrder(r.customer,r.phone,r.address, persist = false)
+        }
+        if (savePersistentData(commitNow = true)) return true
+        orderState.clear(); orderState.addAll(previousOrders)
+        customerState.clear(); customerState.addAll(previousCustomers)
+        return false
     }
 
     fun importVtmanRecords(records: List<com.example.giaohangpro.vtman.VtmanOrderRecord>) {
