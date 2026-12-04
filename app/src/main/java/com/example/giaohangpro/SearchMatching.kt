@@ -5,6 +5,15 @@ import java.util.Locale
 
 private val searchMarks = Regex("\\p{M}+")
 private val searchSpaces = Regex("[\\s\\u00A0]+")
+private val numberedStreetQuery = Regex("duong(?: so)? \\d+[a-z]?")
+
+internal fun exactCustomerStreetQuery(query: String, streetNames: List<String>): String? {
+    val normalized = normalizeCustomerSearch(query)
+    if (normalized.isBlank() || !normalized.any(Char::isDigit)) return null
+    return normalized.takeIf {
+        numberedStreetQuery.matches(it) || streetNames.any { street -> normalizeCustomerSearch(street) == it }
+    }
+}
 
 internal fun normalizeCustomerSearch(value: String): String =
     Normalizer.normalize(value, Normalizer.Form.NFD)

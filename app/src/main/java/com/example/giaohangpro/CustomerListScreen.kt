@@ -41,7 +41,9 @@ fun CustomerListScreen(
     var keyword by remember { mutableStateOf("") } // Lưu nội dung người dùng đang nhập vào ô tìm kiếm.
 
     val nameQuery = normalizeCustomerSearch(keyword)
+    val streetQuery = exactCustomerStreetQuery(keyword, customers.map { it.streetName })
     val filteredCustomers = customers.filter { customer -> // Tạo danh sách mới chỉ gồm các khách phù hợp từ khóa.
+        if (streetQuery != null) return@filter normalizeCustomerSearch(customer.streetName) == streetQuery
         val query = keyword.trim() // Xóa khoảng trắng thừa ở đầu và cuối từ khóa.
         val matchesAnyPhone = sequenceOf(customer.phone)
             .plus(customer.extraPhones.asSequence().map(CustomerPhone::number))
