@@ -15,7 +15,7 @@ internal fun deliveryGroupPoint(group: DeliveryGroup): MapPoint? {
 
 internal fun deliveryGroupHasCoordinate(group: DeliveryGroup): Boolean = deliveryGroupPoint(group) != null
 
-internal fun buildDeliveryGroups(orders: List<Order>, customers: List<Customer>): List<DeliveryGroup> {
+internal fun buildDeliveryGroups(orders: List<Order>, customers: List<Customer>, splitByDeliveryState: Boolean = true): List<DeliveryGroup> {
     val customerByPhone = CustomerPhoneLookup(customers)
     val grouped = linkedMapOf<String, MutableList<Order>>()
     val customerForKey = mutableMapOf<String, Customer?>()
@@ -28,7 +28,8 @@ internal fun buildDeliveryGroups(orders: List<Order>, customers: List<Customer>)
             else -> "O:${order.code}"
         }
         val displayKey = when {
-            order.locallyDelivered -> "$key:LOCAL"
+            !splitByDeliveryState -> key
+            isOrderDelivered(order) -> "$key:LOCAL"
             isOrderAwaitingRedelivery(order) -> "$key:TERMINAL"
             else -> key
         }

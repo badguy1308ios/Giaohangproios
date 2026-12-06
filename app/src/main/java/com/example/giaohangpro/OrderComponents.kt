@@ -33,7 +33,9 @@ internal fun DeliveryGroupCard(
     onNumberClick: () -> Unit,
     onCustomerClick: () -> Unit,
     onDelivered: () -> Unit,
-    onRedeliver: () -> Unit
+    onRedeliver: () -> Unit,
+    onBank: (String) -> Unit,
+    groupedLayout: Boolean = group.orders.size > 1
 ) {
     val context = LocalContext.current
     val primary = group.orders.first()
@@ -58,7 +60,7 @@ internal fun DeliveryGroupCard(
     }
 
     // Chỉ Customer ID có từ 2 MVĐ trở lên mới có phần đầu nhóm.
-    if (group.orders.size > 1) {
+    if (groupedLayout) {
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(14.dp),
@@ -72,7 +74,7 @@ internal fun DeliveryGroupCard(
                     modifier = Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 5.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    if (!delivered && group.orders.any { !isOrderAwaitingRedelivery(it) }) {
+                    if (routeStt != null || (!delivered && group.orders.any { !isOrderAwaitingRedelivery(it) })) {
                         Box(Modifier.width(maxOf(38, (routeLabel?.length ?: 0) * 8 + 8).dp).height(38.dp).clip(CircleShape).clickable { onNumberClick() }, contentAlignment = Alignment.Center) {
                             RouteStateCircle(routeStt, deliveryGroupHasCoordinate(group), false, routeLabel)
                         }
@@ -95,7 +97,6 @@ internal fun DeliveryGroupCard(
                         else ->
                             ActionButton("Đã giao", Icons.Default.CheckCircle, filled = true, buttonWeight = 1.28f, onClick = onDelivered)
                     }
-                    ActionButton("Bank", Icons.Default.AccountBalance, onClick = {})
                     ActionButton("Zalo", Icons.Default.Chat, onClick = { openZalo() })
                     ActionButton("SMS", Icons.Default.Sms, onClick = { openSms() })
                     ActionButton("Gọi", Icons.Default.Call, onClick = { openCall() })
@@ -106,8 +107,9 @@ internal fun DeliveryGroupCard(
                     if (index > 0) HorizontalDivider(color = Border)
                     GroupedOrderDetail(
                         order = order,
-                        delivered = delivered,
-                        onCustomerClick = onCustomerClick
+                        delivered = isOrderDelivered(order),
+                        onCustomerClick = onCustomerClick,
+                        onBank = { onBank(order.code) }
                     )
                 }
             }
@@ -126,7 +128,8 @@ internal fun DeliveryGroupCard(
             onRedeliver = onRedeliver,
             onZalo = { openZalo() },
             onSms = { openSms() },
-            onCall = { openCall() }
+            onCall = { openCall() },
+            onBank = { onBank(primary.code) }
         )
     }
 }
@@ -158,11 +161,12 @@ private fun CopyableWaybillCode(
 private fun GroupedOrderDetail(
     order: Order,
     delivered: Boolean,
-    onCustomerClick: () -> Unit
+    onCustomerClick: () -> Unit,
+    onBank: () -> Unit
 ) {
     Column(Modifier.fillMaxWidth().background(orderBackgroundColor(order)).padding(horizontal = 10.dp, vertical = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            OrderHeading(order, delivered, Modifier.weight(1f))
+            OrderHeading(order, delivered, Modifier.weight(1f), onBank)
         }
         Spacer(Modifier.height(4.dp))
         OrderInfoRow(Icons.Default.Store, order.shop.ifBlank { order.customer })
@@ -189,7 +193,8 @@ private fun SingleOrderDetailCard(
     onRedeliver: () -> Unit,
     onZalo: () -> Unit,
     onSms: () -> Unit,
-    onCall: () -> Unit
+    onCall: () -> Unit,
+    onBank: () -> Unit
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -200,7 +205,7 @@ private fun SingleOrderDetailCard(
     ) {
         Column(Modifier.padding(9.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (!delivered && !isOrderAwaitingRedelivery(order)) {
+                if (routeStt != null || (!delivered && !isOrderAwaitingRedelivery(order))) {
                     Box(
                         Modifier.width(maxOf(38, (routeLabel?.length ?: 0) * 8 + 8).dp).height(38.dp).clip(CircleShape).clickable { onNumberClick() },
                         contentAlignment = Alignment.Center
@@ -226,7 +231,7 @@ private fun SingleOrderDetailCard(
                     else ->
                         ActionButton("Đã giao", Icons.Default.CheckCircle, filled = true, buttonWeight = 1.28f, onClick = onDelivered)
                 }
-                ActionButton("Bank", Icons.Default.AccountBalance, onClick = {})
+                BankActionButton(order.bankPending, onBank, Modifier.weight(1f))
                 ActionButton("Zalo", Icons.Default.Chat, onClick = onZalo)
                 ActionButton("SMS", Icons.Default.Sms, onClick = onSms)
                 ActionButton("Gọi", Icons.Default.Call, onClick = onCall)
@@ -325,7 +330,7 @@ private fun WaybillQrButton(code: String) {
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun OrderHeading(order: Order, delivered: Boolean, modifier: Modifier = Modifier) {
+private fun OrderHeading(order: Order, delivered: Boolean, modifier: Modifier = Modifier, onBank: (() -> Unit)? = null) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             CopyableWaybillCode(order.code, Modifier.weight(1f, fill = false))
@@ -340,7 +345,9 @@ private fun OrderHeading(order: Order, delivered: Boolean, modifier: Modifier = 
             Text(normalizeOrderStatus(order.status), color = orderStatusColor(order.status),
                 fontSize = 13.sp, fontWeight = FontWeight.Bold)
             Text(order.amount, color = MoneyGreen, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            if (onBank != null) BankActionButton(order.bankPending, onBank)
         }
+        if (delivered) Text("✓ ĐÃ GIAO", color = Color(0xFF22864B), fontSize = 11.sp, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -409,5 +416,23 @@ fun RowScope.ActionButton(
                 softWrap = false
             )
         }
+    }
+}
+
+@Composable
+private fun BankActionButton(selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val accent = if (selected) Color(0xFF1976D2) else Orange
+    Row(
+        modifier.height(36.dp).clip(RoundedCornerShape(12.dp))
+            .background(if (selected) accent else OrangeLight)
+            .border(1.dp, accent, RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick).padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center
+    ) {
+        Icon(Icons.Default.AccountBalance, null, tint = if (selected) Color.White else OrangeDark, modifier = Modifier.size(15.dp))
+        Spacer(Modifier.width(4.dp))
+        Text("Bank", color = if (selected) Color.White else Navy, fontSize = 11.sp, fontWeight = FontWeight.Bold,
+            maxLines = 1, softWrap = false)
     }
 }

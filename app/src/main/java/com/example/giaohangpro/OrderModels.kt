@@ -17,7 +17,8 @@ data class Order(
     val longitude: String = "", // Kinh độ điểm giao; dùng cùng với latitude để dẫn đường.
     val locallyDelivered: Boolean = false, // Dấu cục bộ, được xóa khi nhập lại MVĐ; không phải trạng thái VTMan.
     val redeliveryRedBackground: Boolean = false, // Giữ nền đỏ sau khi giao lại đơn 505/515.
-    val locallyRedelivering: Boolean = false // Giao lại cục bộ, không đổi trạng thái VTMan.
+    val locallyRedelivering: Boolean = false, // Giao lại cục bộ, không đổi trạng thái VTMan.
+    val bankPending: Boolean = false // Chỉ nút Bank hoặc xóa MVĐ mới bỏ dấu này.
 )
 
 // Mỗi khách hàng có một id ổn định để khi sửa/xóa không bị nhầm khách có cùng tên.

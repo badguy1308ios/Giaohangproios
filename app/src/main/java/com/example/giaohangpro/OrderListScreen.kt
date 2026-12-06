@@ -36,34 +36,20 @@ fun OrderListScreen(
     focusCustomerId: Long? = null,
     onFocusConsumed: () -> Unit = {},
     onNumberClick: (Order) -> Unit = {},
-    onDeliveryFocusNext: (Order) -> Unit = {},
     onCustomerClick: (Order) -> Unit
 ) {
     val context = LocalContext.current
     val ordersSnapshot = vm.orders.toList()
     val customersSnapshot = vm.customers.toList()
+    // Keep customer group keys and positions stable when delivery/Bank flags change.
     val allGroups = remember(ordersSnapshot, customersSnapshot) {
-        buildDeliveryGroups(ordersSnapshot, customersSnapshot)
-    }
-    val activeGroups = remember(allGroups) {
-        allGroups.filterNot { g -> g.orders.all { it.locallyDelivered || isOrderAwaitingRedelivery(it) } }
-    }
-    val deliveredGroups = remember(allGroups) {
-        allGroups.filter { g -> g.orders.all { it.locallyDelivered } }
-    }
-    val terminalGroups = remember(allGroups) {
-        allGroups.filter { g -> g.orders.all { !it.locallyDelivered && isOrderAwaitingRedelivery(it) } }
+        buildDeliveryGroups(ordersSnapshot, customersSnapshot, splitByDeliveryState = false)
     }
     val groupHasCoordinate = remember(allGroups) {
         allGroups.associate { it.key to deliveryGroupHasCoordinate(it) }
     }
-    // Numbering base = active + locally delivered route stops, in original route order.
-    // Terminal VTMan statuses never consume a route STT.
-    val numberedRouteGroups = remember(allGroups) {
-        allGroups.filterNot { g ->
-            g.orders.all { !it.locallyDelivered && isOrderAwaitingRedelivery(it) }
-        }
-    }
+    val selectedFilter = vm.orderFilter
+    var showFilter by remember { mutableStateOf(false) }
     var keyword by remember { mutableStateOf("") }
     var mapCustomerFilterId by remember { mutableStateOf<Long?>(null) }
     var showTools by remember { mutableStateOf(false) }
@@ -72,10 +58,8 @@ fun OrderListScreen(
     var editOrder by remember { mutableStateOf<Order?>(null) }
     var deleteMode by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf(setOf<String>()) }
-    var deleteAllWasChosen by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     var pendingDeliveredGroup by remember { mutableStateOf<DeliveryGroup?>(null) }
-    var deliveryFocusCode by remember { mutableStateOf<String?>(null) }
     val q = keyword.trim()
 
     LaunchedEffect(focusOrderCode, focusCustomerId) {
@@ -92,17 +76,11 @@ fun OrderListScreen(
                 o.shop.contains(q, true) || o.item.contains(q, true) || matchesCodSearch(o.amount, q)
         } || (g.customer?.name?.contains(q, true) == true))
 
-    // Tab Chi tiết đơn: các điểm CHƯA có tọa độ thật luôn nằm đầu danh sách.
-    // Chỉ đổi thứ tự hiển thị; activeGroups vẫn giữ thứ tự tuyến gốc để STT đã tạo không bị lệch.
-    val matchedActiveGroups = remember(activeGroups, q, mapCustomerFilterId) { activeGroups.filter(::matches) }
-    val pendingGroups = remember(matchedActiveGroups, groupHasCoordinate) {
-        matchedActiveGroups.filterNot { groupHasCoordinate[it.key] == true }
-    }
-    val locatedGroups = remember(matchedActiveGroups, groupHasCoordinate) {
-        matchedActiveGroups.filter { groupHasCoordinate[it.key] == true }
-    }
-    val visibleGroups = remember(pendingGroups, locatedGroups, deliveredGroups, terminalGroups, q, mapCustomerFilterId) {
-        pendingGroups + locatedGroups + deliveredGroups.filter(::matches) + terminalGroups.filter(::matches)
+    val visibleGroups = remember(allGroups, selectedFilter, q, mapCustomerFilterId, groupHasCoordinate) {
+        val filtered = filterDeliveryGroups(allGroups, selectedFilter).filter(::matches)
+        // Keep the existing coordinate priority, independent of delivery flags.
+        filtered.filterNot { groupHasCoordinate[it.key] == true } +
+            filtered.filter { groupHasCoordinate[it.key] == true }
     }
     val filteredOrders = remember(ordersSnapshot, q) {
         if (q.isBlank()) ordersSnapshot else ordersSnapshot.filter { o ->
@@ -147,13 +125,6 @@ fun OrderListScreen(
         onFocusConsumed()
     }
 
-    LaunchedEffect(deliveryFocusCode, visibleGroups) {
-        val code = deliveryFocusCode ?: return@LaunchedEffect
-        val i = visibleGroups.indexOfFirst { g -> g.orders.any { it.code == code } }
-        if (i >= 0) listState.animateScrollToItem(i)
-        deliveryFocusCode = null
-    }
-
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().padding(horizontal = 6.dp)) {
             Spacer(Modifier.height(6.dp))
@@ -185,7 +156,6 @@ fun OrderListScreen(
                     Checkbox(
                         checked = allVisibleSelected,
                         onCheckedChange = { all ->
-                            deleteAllWasChosen = all
                             selected = if (all) filteredOrders.map { it.code }.toSet() else emptySet()
                         }
                     )
@@ -193,7 +163,6 @@ fun OrderListScreen(
                     TextButton(onClick = {
                         deleteMode = false
                         selected = emptySet()
-                        deleteAllWasChosen = false
                     }) { Text("HỦY") }
                     Button(
                         onClick = { if (selected.isNotEmpty()) confirmDelete = true },
@@ -205,7 +174,26 @@ fun OrderListScreen(
                     }
                 }
             } else {
-                Text("${activeGroups.size} điểm giao • ${vm.orders.size} MVĐ", color = Navy, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Box {
+                        OutlinedButton(onClick = { showFilter = true }) {
+                            Icon(Icons.Default.FilterList, "Lọc đơn", Modifier.size(18.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text(selectedFilter.label)
+                        }
+                        DropdownMenu(expanded = showFilter, onDismissRequest = { showFilter = false }) {
+                            OrderFilter.entries.forEach { filter ->
+                                DropdownMenuItem(text = { Text(filter.label) }, onClick = {
+                                    vm.selectOrderFilter(filter)
+                                    showFilter = false
+                                })
+                            }
+                        }
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Text("${visibleGroups.size} điểm • ${visibleGroups.sumOf { it.orders.size }} MVĐ",
+                        color = Navy, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                }
             }
             Spacer(Modifier.height(6.dp))
 
@@ -228,7 +216,6 @@ fun OrderListScreen(
                                 Checkbox(
                                     checked = order.code in selected,
                                     onCheckedChange = { checked ->
-                                        deleteAllWasChosen = false
                                         selected = if (checked) selected + order.code else selected - order.code
                                     }
                                 )
@@ -248,13 +235,8 @@ fun OrderListScreen(
                     contentPadding = PaddingValues(bottom = 62.dp)
                 ) {
                     items(visibleGroups, key = { it.key }) { group ->
-                        val delivered = group.orders.all { it.locallyDelivered }
-                        val routeStt = if (delivered || !vm.routeNumberingEnabled || groupHasCoordinate[group.key] != true) {
-                            null
-                        } else {
-                            vm.routeSttForGroup(group.orders.map(Order::code))
-                                ?: numberedRouteGroups.indexOfFirst { it.key == group.key }.takeIf { it >= 0 }?.plus(1)
-                        }
+                        val delivered = group.orders.all(::isOrderDelivered)
+                        val routeStt = vm.routeSttForGroup(group.orders.map(Order::code))
                         DeliveryGroupCard(
                             routeStt = routeStt,
                             routeLabel = vm.routeLabelForGroup(group.orders.map(Order::code)) ?: routeStt?.toString(),
@@ -263,7 +245,9 @@ fun OrderListScreen(
                             onNumberClick = { group.orders.firstOrNull()?.let(onNumberClick) },
                             onCustomerClick = { group.orders.firstOrNull()?.let(onCustomerClick) },
                             onDelivered = { pendingDeliveredGroup = group },
-                            onRedeliver = { group.orders.firstOrNull()?.let { vm.redeliverGroup(it.code) } }
+                            onRedeliver = { vm.redeliverOrders(group.orders.map(Order::code).toSet()) },
+                            onBank = vm::toggleOrderBank,
+                            groupedLayout = allGroups.firstOrNull { it.key == group.key }?.orders?.size?.let { it > 1 } == true
                         )
                     }
                 }
@@ -316,7 +300,6 @@ fun OrderListScreen(
                 onClick = {
                     showTools = false
                     selected = emptySet()
-                    deleteAllWasChosen = false
                     deleteMode = true
                 }
             )
@@ -331,25 +314,15 @@ fun OrderListScreen(
             text = {
                 Text(
                     if (group.orders.size > 1)
-                        "Xác nhận thao tác giao cho ${group.orders.size} MVĐ? Nạp lại từng MVĐ sẽ xóa dấu này."
+                        "Xác nhận thao tác giao cho ${group.orders.size} MVĐ? Dấu Bank và STT được giữ nguyên."
                     else
-                        "Xác nhận thao tác giao cho MVĐ $firstCode? Nạp lại MVĐ sẽ xóa dấu này."
+                        "Xác nhận thao tác giao cho MVĐ $firstCode? Dấu Bank và STT được giữ nguyên."
                 )
             },
             confirmButton = {
                 TextButton(onClick = {
-                    val currentIndex = numberedRouteGroups.indexOfFirst { it.key == group.key }
-                    val nextOrder = if (currentIndex >= 0) {
-                        numberedRouteGroups.drop(currentIndex + 1)
-                            .firstOrNull { next -> next.orders.any { !it.locallyDelivered && !isOrderAwaitingRedelivery(it) } }
-                            ?.orders?.firstOrNull()
-                    } else null
-                    group.orders.firstOrNull()?.let { vm.markDeliveredGroup(it.code) }
+                    vm.markDeliveredOrders(group.orders.map(Order::code).toSet())
                     pendingDeliveredGroup = null
-                    nextOrder?.let { next ->
-                        deliveryFocusCode = next.code
-                        onDeliveryFocusNext(next)
-                    }
                 }) { Text("XÁC NHẬN", fontWeight = FontWeight.Bold) }
             },
             dismissButton = {
@@ -522,11 +495,8 @@ fun OrderListScreen(
         text = { Text("Xác nhận xóa ${selected.size} đơn đã chọn?") },
         confirmButton = {
             TextButton(onClick = {
-                val clearAllRouteMemory = deleteAllWasChosen && selected.isNotEmpty()
                 vm.deleteOrders(selected)
-                if (clearAllRouteMemory) vm.clearRouteNumbering()
                 selected = emptySet()
-                deleteAllWasChosen = false
                 confirmDelete = false
                 deleteMode = false
             }) { Text("XÓA", color = Color(0xFFE21B1B)) }

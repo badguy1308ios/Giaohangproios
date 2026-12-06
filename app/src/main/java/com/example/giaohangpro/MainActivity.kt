@@ -284,7 +284,6 @@ fun GiaoHangApp(vm: MainViewModel = viewModel()) {
                                 returnOrderCustomerId = null
                             },
                             onNumberClick = { order -> mapFocusOrderCode = order.code; tab = Tab.MAP },
-                            onDeliveryFocusNext = { order -> mapFocusOrderCode = order.code },
                             onCustomerClick = { order ->
                                 returnOrderCode = order.code
                                 val customer = vm.findCustomerByPhone(order.phone)
@@ -1224,6 +1223,18 @@ class MainViewModel(application: android.app.Application) : androidx.lifecycle.A
         obj.keys().forEach { code -> ManualRouteNumber.parse(obj.optString(code))?.let { put(code, it) } }
     }
 
+    internal var orderFilter by mutableStateOf(
+        OrderFilter.entries.firstOrNull { it.name == prefs.getString("order_filter_v1", "") } ?: OrderFilter.PENDING
+    )
+        private set
+
+    internal fun selectOrderFilter(value: OrderFilter) {
+        orderFilter = value
+        prefs.edit().putString("order_filter_v1", value.name).apply()
+    }
+
+    fun hasRouteStt(): Boolean = routeSttState.isNotEmpty() || manualRouteLabels.isNotEmpty()
+
     fun hasManualRouteNumbers(): Boolean = manualRouteLabels.isNotEmpty()
 
     fun routeLabelForGroup(codes: List<String>): String? =
@@ -1442,7 +1453,8 @@ class MainViewModel(application: android.app.Application) : androidx.lifecycle.A
                     latitude=optString(o,"latitude"), longitude=optString(o,"longitude"),
                     locallyDelivered=o.optBoolean("locallyDelivered", false) || optString(o,"status").equals("Đã giao", true),
                     redeliveryRedBackground=o.optBoolean("redeliveryRedBackground", false),
-                    locallyRedelivering=o.optBoolean("locallyRedelivering", false)
+                    locallyRedelivering=o.optBoolean("locallyRedelivering", false),
+                    bankPending=o.optBoolean("bankPending", false)
                 ))
             }
         }
@@ -1490,6 +1502,7 @@ class MainViewModel(application: android.app.Application) : androidx.lifecycle.A
                 put("locallyDelivered",o.locallyDelivered)
                 put("redeliveryRedBackground",o.redeliveryRedBackground)
                 put("locallyRedelivering",o.locallyRedelivering)
+                put("bankPending",o.bankPending)
             })
         }
         val customersArr=org.json.JSONArray()
@@ -1654,7 +1667,7 @@ class MainViewModel(application: android.app.Application) : androidx.lifecycle.A
                     shop = g(ishop), status = normalizeOrderStatus(g(ist))
                 )
                 val k = orderState.indexOfFirst { it.code.equals(code, true) }
-                if (k >= 0) orderState[k] = o else orderState.add(o)
+                if (k >= 0) orderState[k] = preserveBankOnImport(o, orderState[k]) else orderState.add(o)
                 n++
             }
         }
@@ -1709,15 +1722,18 @@ class MainViewModel(application: android.app.Application) : androidx.lifecycle.A
         if(i>=0){ orderState[i]=updated; savePersistentData() }
     }
 
-    fun markDeliveredGroup(code: String) {
-        val base = orderState.firstOrNull { it.code == code } ?: return
-        if (base.locallyDelivered || isOrderAwaitingRedelivery(base)) return
-        val group = buildDeliveryGroups(orderState, customerState)
-            .firstOrNull { g -> g.orders.any { it.code == code } } ?: return
-        val codes = group.orders.map { it.code }.toSet()
+    fun toggleOrderBank(code: String) {
+        val index = orderState.indexOfFirst { it.code == code }
+        if (index < 0) return
+        orderState[index] = orderWithBankToggled(orderState[index])
+        savePersistentData()
+    }
+
+    fun markDeliveredOrders(codes: Set<String>) {
         orderState.indices.forEach { i ->
-            if (orderState[i].code in codes) {
-                orderState[i] = orderState[i].copy(locallyDelivered = true)
+            val order = orderState[i]
+            if (order.code in codes && !isOrderAwaitingRedelivery(order)) {
+                orderState[i] = order.copy(locallyDelivered = true)
             }
         }
         savePersistentData()
@@ -1726,11 +1742,8 @@ class MainViewModel(application: android.app.Application) : androidx.lifecycle.A
     // Chỉ dùng bởi nút "Giao lại" ở tab Chi tiết đơn.
     // Đơn vừa được đánh dấu "Đã giao" giữ nguyên STT cũ trong routeSttState, nên chỉ cần bỏ dấu cục bộ.
     // Đơn nạp vào sẵn TT505 chưa có STT thì được gán STT mới ở cuối tuyến.
-    fun redeliverGroup(code: String) {
-        val group = buildDeliveryGroups(orderState, customerState)
-            .firstOrNull { g -> g.orders.any { it.code == code } } ?: return
-        val codes = group.orders.map { it.code }
-        val wasLocallyDelivered = group.orders.any { it.locallyDelivered }
+    fun redeliverOrders(codes: Set<String>) {
+        val wasLocallyDelivered = orderState.any { it.code in codes && isOrderDelivered(it) }
 
         orderState.indices.forEach { i ->
             if (orderState[i].code in codes) {
@@ -1778,7 +1791,7 @@ class MainViewModel(application: android.app.Application) : androidx.lifecycle.A
             val order=Order(code=r.waybill,customer=r.customer,phone=r.phone,address=r.address,item=r.goods,amount=r.cod,
                 tags=r.service.split(',', ' ').map(String::trim).filter(String::isNotBlank),shop=r.shop,status=normalizeOrderStatus(r.status))
             val index=orderState.indexOfFirst { it.code==r.waybill }
-            if(index>=0) orderState[index]=order else orderState.add(order)
+            if(index>=0) orderState[index]=preserveBankOnImport(order, orderState[index]) else orderState.add(order)
             ensureCustomerFromImportedOrder(r.customer,r.phone,r.address)
             changed=true
         }

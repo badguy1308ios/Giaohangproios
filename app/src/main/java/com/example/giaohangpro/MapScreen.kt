@@ -51,7 +51,7 @@ fun MapScreen(
         vm.orders.filterNot { isOrderAwaitingRedelivery(it) },
         vm.customers
     )
-    val activeGroups = numberedRouteGroups.filterNot { g -> g.orders.all { it.locallyDelivered } }
+    val activeGroups = numberedRouteGroups.filterNot { g -> g.orders.all { isOrderDelivered(it) } }
     LaunchedEffect(numberedRouteGroups.map { g -> g.orders.map(Order::code) }, vm.routeNumberingEnabled) {
         if (vm.routeNumberingEnabled) {
             vm.ensureRouteSttGroups(numberedRouteGroups.map { g -> g.orders.map(Order::code) })
@@ -146,7 +146,9 @@ fun MapScreen(
         onFocusConsumed = onFocusConsumed,
         onOpenOrder = onOpenOrder,
         onCreateRoute = {
-            if (streetRouteJob?.isActive != true) {
+            if (vm.hasRouteStt()) {
+                Toast.makeText(context, "Hãy Xóa STT trước khi tạo tuyến mới.", Toast.LENGTH_LONG).show()
+            } else if (streetRouteJob?.isActive != true) {
                 val ordersSnapshot = vm.orders.toList()
                 val customersSnapshot = vm.customers.toList()
                 val numberingSnapshot = vm.routeNumberingEnabled
@@ -188,7 +190,7 @@ fun MapScreen(
                     }
                     // Do not apply a stale plan if delivery/customer/route data changed while calculating.
                     if (vm.orders.toList() != ordersSnapshot || vm.customers.toList() != customersSnapshot ||
-                        vm.routeNumberingEnabled != numberingSnapshot || vm.routeAnchorPoint() != anchorSnapshot ||
+                        vm.routeNumberingEnabled != numberingSnapshot || vm.hasRouteStt() || vm.routeAnchorPoint() != anchorSnapshot ||
                         ordersSnapshot.any { vm.routeSttFor(it.code) != sttSnapshot[it.code] } || editing) {
                         Toast.makeText(context, "Dữ liệu đã thay đổi. Hãy bấm Tạo tuyến lại.", Toast.LENGTH_SHORT).show()
                     } else {
