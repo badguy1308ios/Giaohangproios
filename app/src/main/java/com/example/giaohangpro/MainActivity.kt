@@ -1227,11 +1227,11 @@ class MainViewModel(application: android.app.Application) : androidx.lifecycle.A
     fun hasManualRouteNumbers(): Boolean = manualRouteLabels.isNotEmpty()
 
     fun routeLabelForGroup(codes: List<String>): String? =
-        codes.mapNotNull { manualRouteLabels[it] }.minByOrNull { it.toBigDecimal() }
+        codes.mapNotNull { manualRouteLabels[it] }.minWithOrNull(ManualRouteNumber.comparator)
             ?: routeSttForGroup(codes)?.toString()
 
     private fun nextRouteStt(): Int = maxOf(routeSttState.values.maxOrNull() ?: 0,
-        manualRouteLabels.values.maxOfOrNull { it.toBigDecimal().toInt() } ?: 0) + 1
+        manualRouteLabels.values.maxOfOrNull { it.substringBefore('.').toInt() } ?: 0) + 1
 
     fun saveManualRouteStt(groups: List<List<String>>, labels: Map<String, String>) {
         routeSttState.clear()
