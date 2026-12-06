@@ -46,13 +46,13 @@ fun OrderListScreen(
         buildDeliveryGroups(ordersSnapshot, customersSnapshot)
     }
     val activeGroups = remember(allGroups) {
-        allGroups.filterNot { g -> g.orders.all { it.locallyDelivered || isTerminalOrderStatus(it.status) } }
+        allGroups.filterNot { g -> g.orders.all { it.locallyDelivered || isOrderAwaitingRedelivery(it) } }
     }
     val deliveredGroups = remember(allGroups) {
         allGroups.filter { g -> g.orders.all { it.locallyDelivered } }
     }
     val terminalGroups = remember(allGroups) {
-        allGroups.filter { g -> g.orders.all { !it.locallyDelivered && isTerminalOrderStatus(it.status) } }
+        allGroups.filter { g -> g.orders.all { !it.locallyDelivered && isOrderAwaitingRedelivery(it) } }
     }
     val groupHasCoordinate = remember(allGroups) {
         allGroups.associate { it.key to deliveryGroupHasCoordinate(it) }
@@ -61,7 +61,7 @@ fun OrderListScreen(
     // Terminal VTMan statuses never consume a route STT.
     val numberedRouteGroups = remember(allGroups) {
         allGroups.filterNot { g ->
-            g.orders.all { !it.locallyDelivered && isTerminalOrderStatus(it.status) }
+            g.orders.all { !it.locallyDelivered && isOrderAwaitingRedelivery(it) }
         }
     }
     var keyword by remember { mutableStateOf("") }
@@ -341,7 +341,7 @@ fun OrderListScreen(
                     val currentIndex = numberedRouteGroups.indexOfFirst { it.key == group.key }
                     val nextOrder = if (currentIndex >= 0) {
                         numberedRouteGroups.drop(currentIndex + 1)
-                            .firstOrNull { next -> next.orders.any { !it.locallyDelivered && !isTerminalOrderStatus(it.status) } }
+                            .firstOrNull { next -> next.orders.any { !it.locallyDelivered && !isOrderAwaitingRedelivery(it) } }
                             ?.orders?.firstOrNull()
                     } else null
                     group.orders.firstOrNull()?.let { vm.markDeliveredGroup(it.code) }

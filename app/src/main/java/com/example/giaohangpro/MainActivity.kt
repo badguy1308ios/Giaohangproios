@@ -1415,7 +1415,7 @@ class MainViewModel(application: android.app.Application) : androidx.lifecycle.A
         if (streetNamesChanged) persistStreetNames()
         if (routeNumberingEnabled) {
             val groups = buildDeliveryGroups(
-                orderState.filterNot { isTerminalOrderStatus(it.status) },
+                orderState.filterNot { isOrderAwaitingRedelivery(it) },
                 customerState
             )
             ensureRouteSttGroups(groups.map { g -> g.orders.map(Order::code) })
@@ -1441,7 +1441,8 @@ class MainViewModel(application: android.app.Application) : androidx.lifecycle.A
                     shop=optString(o,"shop"), status=normalizeOrderStatus(optString(o,"status")),
                     latitude=optString(o,"latitude"), longitude=optString(o,"longitude"),
                     locallyDelivered=o.optBoolean("locallyDelivered", false) || optString(o,"status").equals("Đã giao", true),
-                    redeliveryRedBackground=o.optBoolean("redeliveryRedBackground", false)
+                    redeliveryRedBackground=o.optBoolean("redeliveryRedBackground", false),
+                    locallyRedelivering=o.optBoolean("locallyRedelivering", false)
                 ))
             }
         }
@@ -1488,6 +1489,7 @@ class MainViewModel(application: android.app.Application) : androidx.lifecycle.A
                 put("latitude",o.latitude); put("longitude",o.longitude)
                 put("locallyDelivered",o.locallyDelivered)
                 put("redeliveryRedBackground",o.redeliveryRedBackground)
+                put("locallyRedelivering",o.locallyRedelivering)
             })
         }
         val customersArr=org.json.JSONArray()
@@ -1674,12 +1676,12 @@ class MainViewModel(application: android.app.Application) : androidx.lifecycle.A
         }
         if (savePersistentData(commitNow = true)) {
             // Restore the saved route position; previously terminal orders without one join the end.
-            val reactivated = previous.filter { it.locallyDelivered || isTerminalOrderStatus(it.status) }.map { it.code }.toSet()
+            val reactivated = previous.filter { it.locallyDelivered || isOrderAwaitingRedelivery(it) }.map { it.code }.toSet()
             var routeChanged = false
             buildDeliveryGroups(orderState, customerState).filter { group ->
-                group.orders.any { it.code in reactivated && !it.locallyDelivered && !isTerminalOrderStatus(it.status) }
+                group.orders.any { it.code in reactivated && !it.locallyDelivered && !isOrderAwaitingRedelivery(it) }
             }.forEach { group ->
-                val active = group.orders.filter { !it.locallyDelivered && !isTerminalOrderStatus(it.status) }
+                val active = group.orders.filter { !it.locallyDelivered && !isOrderAwaitingRedelivery(it) }
                 val stt = active.firstNotNullOfOrNull { routeSttState[it.code] }
                     ?: (nextRouteStt())
                 active.filter { routeSttState[it.code] == null }.forEach { routeSttState[it.code] = stt; routeChanged = true }
@@ -1709,7 +1711,7 @@ class MainViewModel(application: android.app.Application) : androidx.lifecycle.A
 
     fun markDeliveredGroup(code: String) {
         val base = orderState.firstOrNull { it.code == code } ?: return
-        if (base.locallyDelivered || isTerminalOrderStatus(base.status)) return
+        if (base.locallyDelivered || isOrderAwaitingRedelivery(base)) return
         val group = buildDeliveryGroups(orderState, customerState)
             .firstOrNull { g -> g.orders.any { it.code == code } } ?: return
         val codes = group.orders.map { it.code }.toSet()
@@ -1733,7 +1735,7 @@ class MainViewModel(application: android.app.Application) : androidx.lifecycle.A
         orderState.indices.forEach { i ->
             if (orderState[i].code in codes) {
                 val order = orderState[i]
-                orderState[i] = orderWithManualRedelivery(order, wasLocallyDelivered)
+                orderState[i] = orderWithManualRedelivery(order)
             }
         }
 

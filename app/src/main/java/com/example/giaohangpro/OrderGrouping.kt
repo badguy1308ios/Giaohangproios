@@ -29,7 +29,7 @@ internal fun buildDeliveryGroups(orders: List<Order>, customers: List<Customer>)
         }
         val displayKey = when {
             order.locallyDelivered -> "$key:LOCAL"
-            isTerminalOrderStatus(order.status) -> "$key:TERMINAL"
+            isOrderAwaitingRedelivery(order) -> "$key:TERMINAL"
             else -> key
         }
         grouped.getOrPut(displayKey) { mutableListOf() }.add(order)

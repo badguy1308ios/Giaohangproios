@@ -16,6 +16,13 @@
 - Không xóa hoặc thay đổi dữ liệu đang có ngoài phạm vi Hải yêu cầu.
 - Khi chưa có bằng chứng về nguyên nhân lỗi, nói rõ điều chưa xác định; không đoán rồi sửa lan rộng hoặc báo đã sửa dứt điểm.
 
+## Không tự ý đổi nghiệp vụ hoặc dữ liệu
+
+- Không tự ý thay đổi bất cứ hành vi, trạng thái, dữ liệu hoặc tính năng nào khi Hải chưa yêu cầu; không suy diễn yêu cầu đổi giao diện/màu nền thành quyền đổi nghiệp vụ.
+- Không tự đổi trạng thái MVĐ để thuận tiện cho hiển thị hoặc đưa đơn vào tuyến. Nếu cần thay đổi ngoài yêu cầu, phải mô tả cụ thể và được Hải đồng ý trước khi thực hiện.
+- Nút Giao lại phải giữ nguyên trạng thái VTMan: TT505 vẫn TT505, TT515 vẫn TT515, tuyệt đối không đổi thành TT500. Dùng dấu giao lại cục bộ riêng để điều khiển tuyến, STT và thao tác giao nhận.
+- Khi rà soát diff, kiểm tra riêng mọi dòng ghi trạng thái/dữ liệu; không được đưa thêm thay đổi nghiệp vụ ngoài phạm vi đã được yêu cầu.
+
 ## Kiểm tra sau khi sửa
 
 - Đọc lại diff, loại bỏ thay đổi không cần thiết và kiểm tra các luồng đang hoạt động có liên quan.

@@ -48,7 +48,7 @@ fun MapScreen(
     // Locally delivered stops stay in the numbering base so later STT values never collapse upward.
     // They are removed only from the visible/active map route.
     val numberedRouteGroups = buildDeliveryGroups(
-        vm.orders.filterNot { isTerminalOrderStatus(it.status) },
+        vm.orders.filterNot { isOrderAwaitingRedelivery(it) },
         vm.customers
     )
     val activeGroups = numberedRouteGroups.filterNot { g -> g.orders.all { it.locallyDelivered } }

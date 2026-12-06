@@ -72,7 +72,7 @@ internal fun DeliveryGroupCard(
                     modifier = Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 5.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    if (!delivered && group.orders.any { !isTerminalOrderStatus(it.status) }) {
+                    if (!delivered && group.orders.any { !isOrderAwaitingRedelivery(it) }) {
                         Box(Modifier.width(maxOf(38, (routeLabel?.length ?: 0) * 8 + 8).dp).height(38.dp).clip(CircleShape).clickable { onNumberClick() }, contentAlignment = Alignment.Center) {
                             RouteStateCircle(routeStt, deliveryGroupHasCoordinate(group), false, routeLabel)
                         }
@@ -90,7 +90,7 @@ internal fun DeliveryGroupCard(
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     when {
-                        delivered || group.orders.all { isTerminalOrderStatus(it.status) } ->
+                        delivered || group.orders.all { isOrderAwaitingRedelivery(it) } ->
                             ActionButton("Giao lại", Icons.Default.RestartAlt, filled = true, buttonWeight = 1.28f, onClick = onRedeliver)
                         else ->
                             ActionButton("Đã giao", Icons.Default.CheckCircle, filled = true, buttonWeight = 1.28f, onClick = onDelivered)
@@ -200,7 +200,7 @@ private fun SingleOrderDetailCard(
     ) {
         Column(Modifier.padding(9.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (!delivered && !isTerminalOrderStatus(order.status)) {
+                if (!delivered && !isOrderAwaitingRedelivery(order)) {
                     Box(
                         Modifier.width(maxOf(38, (routeLabel?.length ?: 0) * 8 + 8).dp).height(38.dp).clip(CircleShape).clickable { onNumberClick() },
                         contentAlignment = Alignment.Center
@@ -221,7 +221,7 @@ private fun SingleOrderDetailCard(
             Spacer(Modifier.height(7.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 when {
-                    delivered || isTerminalOrderStatus(order.status) ->
+                    delivered || isOrderAwaitingRedelivery(order) ->
                         ActionButton("Giao lại", Icons.Default.RestartAlt, filled = true, buttonWeight = 1.28f, onClick = onRedeliver)
                     else ->
                         ActionButton("Đã giao", Icons.Default.CheckCircle, filled = true, buttonWeight = 1.28f, onClick = onDelivered)

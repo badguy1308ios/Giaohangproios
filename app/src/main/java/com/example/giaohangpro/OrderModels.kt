@@ -16,7 +16,8 @@ data class Order(
     val latitude: String = "", // Vĩ độ điểm giao; marker chỉ hiện khi tọa độ hợp lệ.
     val longitude: String = "", // Kinh độ điểm giao; dùng cùng với latitude để dẫn đường.
     val locallyDelivered: Boolean = false, // Dấu cục bộ, được xóa khi nhập lại MVĐ; không phải trạng thái VTMan.
-    val redeliveryRedBackground: Boolean = false // Giữ nền đỏ sau khi giao lại đơn 505/515.
+    val redeliveryRedBackground: Boolean = false, // Giữ nền đỏ sau khi giao lại đơn 505/515.
+    val locallyRedelivering: Boolean = false // Giao lại cục bộ, không đổi trạng thái VTMan.
 )
 
 // Mỗi khách hàng có một id ổn định để khi sửa/xóa không bị nhầm khách có cùng tên.
@@ -46,11 +47,11 @@ internal fun orderBackgroundColor(order: Order): Color =
     orderStatusColor(if (order.redeliveryRedBackground) "TT505" else order.status)
         .copy(alpha = 0.12f).compositeOver(Color.White)
 
-internal fun orderWithManualRedelivery(order: Order, wasLocallyDelivered: Boolean): Order {
-    val terminal = isTerminalOrderStatus(order.status)
-    return order.copy(
-        locallyDelivered = false,
-        status = if (!wasLocallyDelivered && terminal) "TT500" else order.status,
-        redeliveryRedBackground = order.redeliveryRedBackground || terminal
-    )
-}
+// A terminal VTMan status excludes the stop only until the user explicitly reopens it.
+internal fun isOrderAwaitingRedelivery(order: Order): Boolean =
+    isTerminalOrderStatus(order.status) && !order.locallyRedelivering
+
+internal fun orderWithManualRedelivery(order: Order): Order = order.copy(
+    locallyDelivered = false,
+    locallyRedelivering = order.locallyRedelivering || isTerminalOrderStatus(order.status)
+)
