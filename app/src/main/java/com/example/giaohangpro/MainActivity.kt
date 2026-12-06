@@ -1440,7 +1440,8 @@ class MainViewModel(application: android.app.Application) : androidx.lifecycle.A
                     address=optString(o,"address"), item=optString(o,"item"), amount=optString(o,"amount"), tags=tags,
                     shop=optString(o,"shop"), status=normalizeOrderStatus(optString(o,"status")),
                     latitude=optString(o,"latitude"), longitude=optString(o,"longitude"),
-                    locallyDelivered=o.optBoolean("locallyDelivered", false) || optString(o,"status").equals("Đã giao", true)
+                    locallyDelivered=o.optBoolean("locallyDelivered", false) || optString(o,"status").equals("Đã giao", true),
+                    redeliveryRedBackground=o.optBoolean("redeliveryRedBackground", false)
                 ))
             }
         }
@@ -1486,6 +1487,7 @@ class MainViewModel(application: android.app.Application) : androidx.lifecycle.A
                 put("amount",o.amount); put("tags",org.json.JSONArray(o.tags)); put("shop",o.shop); put("status",o.status)
                 put("latitude",o.latitude); put("longitude",o.longitude)
                 put("locallyDelivered",o.locallyDelivered)
+                put("redeliveryRedBackground",o.redeliveryRedBackground)
             })
         }
         val customersArr=org.json.JSONArray()
@@ -1731,10 +1733,7 @@ class MainViewModel(application: android.app.Application) : androidx.lifecycle.A
         orderState.indices.forEach { i ->
             if (orderState[i].code in codes) {
                 val order = orderState[i]
-                orderState[i] = order.copy(
-                    locallyDelivered = false,
-                    status = if (!wasLocallyDelivered && normalizeOrderStatus(order.status) == "TT505") "TT500" else order.status
-                )
+                orderState[i] = orderWithManualRedelivery(order, wasLocallyDelivered)
             }
         }
 

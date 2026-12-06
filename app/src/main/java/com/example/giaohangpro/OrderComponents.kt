@@ -62,7 +62,7 @@ internal fun DeliveryGroupCard(
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(14.dp),
-            colors = CardDefaults.cardColors(containerColor = if (delivered) Color(0xFFE4F5E8) else Color.White),
+            colors = CardDefaults.cardColors(containerColor = group.orders.map(::orderBackgroundColor).distinct().singleOrNull() ?: Color.White),
             border = androidx.compose.foundation.BorderStroke(1.dp, if (delivered) Color(0xFF9DCEA8) else Border),
             elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
         ) {
@@ -90,7 +90,7 @@ internal fun DeliveryGroupCard(
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     when {
-                        delivered || group.orders.all { normalizeOrderStatus(it.status) == "TT505" } ->
+                        delivered || group.orders.all { isTerminalOrderStatus(it.status) } ->
                             ActionButton("Giao lại", Icons.Default.RestartAlt, filled = true, buttonWeight = 1.28f, onClick = onRedeliver)
                         else ->
                             ActionButton("Đã giao", Icons.Default.CheckCircle, filled = true, buttonWeight = 1.28f, onClick = onDelivered)
@@ -160,7 +160,7 @@ private fun GroupedOrderDetail(
     delivered: Boolean,
     onCustomerClick: () -> Unit
 ) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp)) {
+    Column(Modifier.fillMaxWidth().background(orderBackgroundColor(order)).padding(horizontal = 10.dp, vertical = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             OrderHeading(order, delivered, Modifier.weight(1f))
         }
@@ -194,7 +194,7 @@ private fun SingleOrderDetailCard(
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = if (delivered) Color(0xFFE4F5E8) else Color.White),
+        colors = CardDefaults.cardColors(containerColor = orderBackgroundColor(order)),
         border = androidx.compose.foundation.BorderStroke(1.dp, if (delivered) Color(0xFF9DCEA8) else Border),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
@@ -221,7 +221,7 @@ private fun SingleOrderDetailCard(
             Spacer(Modifier.height(7.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 when {
-                    delivered || normalizeOrderStatus(order.status) == "TT505" ->
+                    delivered || isTerminalOrderStatus(order.status) ->
                         ActionButton("Giao lại", Icons.Default.RestartAlt, filled = true, buttonWeight = 1.28f, onClick = onRedeliver)
                     else ->
                         ActionButton("Đã giao", Icons.Default.CheckCircle, filled = true, buttonWeight = 1.28f, onClick = onDelivered)
