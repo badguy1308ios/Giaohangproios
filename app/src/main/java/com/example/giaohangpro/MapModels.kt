@@ -10,7 +10,8 @@ data class MapOrderMarker(
     val point: MapPoint,
     val number: Int,
     val hasRealCoordinate: Boolean,
-    val showNumber: Boolean = true
+    val showNumber: Boolean = true,
+    val label: String = number.toString()
 )
 
 // Coordinates have already been resolved by groupRepresentative. Do not look up
@@ -19,10 +20,12 @@ internal fun buildMapOrderMarkers(
     orders: List<Order>,
     pendingPoint: MapPoint,
     routeNumberingEnabled: Boolean,
-    stableRouteNumbers: Map<String, Int>
+    stableRouteNumbers: Map<String, Int>,
+    manualLabels: Map<String, String> = emptyMap()
 ): List<MapOrderMarker> = orders.mapIndexed { index, order ->
     val realPoint = pointFromStrings(order.latitude, order.longitude)
     MapOrderMarker(order, realPoint ?: pendingPoint,
         stableRouteNumbers[order.code] ?: (index + 1), realPoint != null,
-        routeNumberingEnabled && realPoint != null)
+        routeNumberingEnabled && realPoint != null,
+        manualLabels[order.code] ?: (stableRouteNumbers[order.code] ?: (index + 1)).toString())
 }

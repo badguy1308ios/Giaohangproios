@@ -28,7 +28,7 @@ import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 
 private data class GroupedMarkerNumber(
-    val number: Int,
+    val label: String,
     val isPending: Boolean,
     val selected: Boolean
 )
@@ -46,7 +46,7 @@ private fun createGroupedNumberBubbleDrawable(
         .sortedBy { it.number }
         .map {
             GroupedMarkerNumber(
-                number = it.number,
+                label = it.label,
                 isPending = !it.hasRealCoordinate,
                 selected = it.number == selectedOrderNumber
             )
@@ -56,7 +56,7 @@ private fun createGroupedNumberBubbleDrawable(
         val marker = markers.first()
         return createNumberBubbleDrawable(
             context = context,
-            number = marker.number,
+            label = marker.label,
             isPending = !marker.hasRealCoordinate,
             showNumber = marker.showNumber,
             selected = marker.number == selectedOrderNumber
@@ -66,7 +66,7 @@ private fun createGroupedNumberBubbleDrawable(
     val density = context.resources.displayMetrics.density
     val columns = visibleNumbers.size.coerceAtMost(4)
     val rows = (visibleNumbers.size + columns - 1) / columns
-    val cell = 30f * density
+    val cell = maxOf(30f, visibleNumbers.maxOf { it.label.length } * 8f + 10f) * density
     val gap = 3f * density
     val padding = 4f * density
     val bodyWidth = padding * 2f + columns * cell + (columns - 1) * gap
@@ -137,7 +137,7 @@ private fun createGroupedNumberBubbleDrawable(
         canvas.drawCircle(cx, cy, cell * 0.46f, paint)
         paint.color = android.graphics.Color.WHITE
         val textY = cy - (paint.ascent() + paint.descent()) / 2f
-        canvas.drawText(item.number.toString(), cx, textY, paint)
+        canvas.drawText(item.label, cx, textY, paint)
     }
 
     return android.graphics.drawable.BitmapDrawable(context.resources, bitmap)
@@ -146,13 +146,13 @@ private fun createGroupedNumberBubbleDrawable(
 // Tạo Drawable marker kiểu bong bóng bằng Canvas Android để hiển thị số thứ tự ở giữa.
 private fun createNumberBubbleDrawable(
     context: android.content.Context,
-    number: Int,
+    label: String,
     isPending: Boolean,
     showNumber: Boolean = true,
     selected: Boolean = false
 ): android.graphics.drawable.Drawable {
     val density = context.resources.displayMetrics.density // Quy đổi dp sang pixel.
-    val width = (34 * density).toInt() // Chiều rộng bong bóng.
+    val width = (maxOf(34, label.length * 9 + 10) * density).toInt() // Chiều rộng bong bóng.
     val height = (84 * density).toInt() // Nửa dưới trong suốt để tâm bitmap trùng đầu mũi nhọn.
     val bitmap = android.graphics.Bitmap.createBitmap(width, height, android.graphics.Bitmap.Config.ARGB_8888) // Tạo vùng ảnh trong suốt.
     val canvas = android.graphics.Canvas(bitmap) // Canvas Android để tự vẽ marker.
@@ -182,7 +182,7 @@ private fun createNumberBubbleDrawable(
     paint.typeface = android.graphics.Typeface.DEFAULT_BOLD // Chữ đậm.
     paint.textAlign = android.graphics.Paint.Align.CENTER // Căn giữa theo chiều ngang.
     val textY = bodyBottom / 2f - (paint.ascent() + paint.descent()) / 2f // Căn giữa theo chiều dọc.
-    if (showNumber) canvas.drawText(number.toString(), width / 2f, textY, paint)
+    if (showNumber) canvas.drawText(label, width / 2f, textY, paint)
 
     return android.graphics.drawable.BitmapDrawable(context.resources, bitmap) // Trả về Drawable cho OSMDroid Marker.icon.
 }
@@ -382,7 +382,7 @@ internal fun GoongOrderMap(
                 )
             }
             groupedOrderMarkers.forEach { group ->
-                val numbers = group.markers.filter { it.showNumber }.map { it.number }.distinct().sorted()
+                val numbers = group.markers.filter { it.showNumber }.sortedBy { it.number }.map { it.label }.distinct()
                 val numberBitmap = (
                     createGroupedNumberBubbleDrawable(context, group.markers, null)
                         as android.graphics.drawable.BitmapDrawable
@@ -456,7 +456,7 @@ internal fun GoongOrderMap(
                 }
                 if (selectedMapMarker != null) {
                     val numbers = selectedGroup.markers.filter { it.showNumber }
-                        .map { it.number }.distinct().sorted()
+                        .sortedBy { it.number }.map { it.label }.distinct()
                     val bitmap = (
                         createGroupedNumberBubbleDrawable(context, selectedGroup.markers, number)
                             as android.graphics.drawable.BitmapDrawable

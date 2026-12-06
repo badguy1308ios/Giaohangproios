@@ -64,6 +64,7 @@ fun MapScreen(
     var editing by remember { mutableStateOf(false) }
     var confirmSave by remember { mutableStateOf(false) }
     var draft by remember(activeGroups.map { it.key }) { mutableStateOf(activeGroups.map { it.key }) }
+    var draftLabels by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var editMarker by remember { mutableStateOf<MapOrderMarker?>(null) }
     var editNumberText by remember { mutableStateOf("") }
     val streetRouteScope = rememberCoroutineScope()
@@ -72,16 +73,19 @@ fun MapScreen(
 
     fun commitGroupedDirectStt() {
         val marker = editMarker ?: return
-        val maxStt = draft.size.coerceAtLeast(1)
-        val target = editNumberText.toIntOrNull()?.coerceIn(1, maxStt) ?: return
+        val target = ManualRouteNumber.parse(editNumberText) ?: return
         val groupKey = activeGroups.firstOrNull { g -> g.orders.any { it.code == marker.order.code } }?.key ?: return
-        val current = draft.indexOf(groupKey)
-        if (current >= 0) {
+        if (draftLabels.isEmpty() && !target.contains('.')) {
             val next = draft.toMutableList()
-            val moving = next.removeAt(current)
-            next.add((target - 1).coerceIn(0, next.size), moving)
-            // Edit STT only in the local draft. Persist/rebuild the route once when Save is pressed.
+            if (!next.remove(groupKey)) return
+            next.add((target.toInt() - 1).coerceIn(0, next.size), groupKey)
             draft = next
+        } else {
+            val labels = draftLabels.ifEmpty {
+                draft.mapIndexed { index, key -> key to (index + 1).toString() }.toMap()
+            } + (groupKey to target)
+            draftLabels = labels
+            draft = ManualRouteNumber.ordered(draft, labels)
         }
         editMarker = null
         editNumberText = ""
@@ -132,6 +136,11 @@ fun MapScreen(
         anchorPoint = vm.routeAnchorPoint(),
         routeNumberingEnabled = vm.routeNumberingEnabled,
         stableRouteNumbers = displayedRouteNumbers,
+        routeLabels = orderedGroups.flatMap { group ->
+            val label = if (editing) draftLabels[group.key]
+                else vm.routeLabelForGroup(group.orders.map(Order::code))
+            group.orders.mapNotNull { order -> label?.let { order.code to it } }
+        }.toMap(),
         editingStt = editing,
         focusOrderCode = focusOrderCode,
         onFocusConsumed = onFocusConsumed,
@@ -194,6 +203,10 @@ fun MapScreen(
         onEditRoute = {
             streetRouteJob?.cancel()
             draft = activeGroups.map { it.key }
+            draftLabels = if (vm.hasManualRouteNumbers()) activeGroups.associate { group ->
+                group.key to (vm.routeLabelForGroup(group.orders.map(Order::code))
+                    ?: (draft.indexOf(group.key) + 1).toString())
+            } else emptyMap()
             editing = true
             Toast.makeText(context, "Chạm bong bóng để focus đơn trong danh sách, rồi sửa STT tại danh sách", Toast.LENGTH_SHORT).show()
         },
@@ -210,7 +223,10 @@ fun MapScreen(
             val savedGroups = draft.mapNotNull(confirmedByKey::get)
             // Draft edits are intentionally cheap; persist the final order only once when Save is pressed.
             vm.reorderOrders(savedGroups.flatMap { it.orders.map(Order::code) })
-            vm.replaceRouteStt(savedGroups.map { it.orders.map(Order::code) })
+            vm.saveManualRouteStt(savedGroups.map { it.orders.map(Order::code) },
+                savedGroups.flatMap { group -> group.orders.mapNotNull { order ->
+                    draftLabels[group.key]?.let { order.code to it }
+                } }.toMap())
             vm.learnStreetRoute(savedGroups.mapNotNull { it.orders.firstOrNull()?.code })
             val learnedPoints = savedGroups.mapNotNull(::deliveryGroupPoint)
             vm.learnRoutePattern(learnedPoints)
@@ -221,12 +237,15 @@ fun MapScreen(
         onEditStt = { marker ->
             if (editing) {
                 editMarker = marker
-                editNumberText = marker.number.toString()
+                editNumberText = marker.label
             }
         },
         editingCode = editMarker?.order?.code,
         editingNumberText = editNumberText,
-        onEditingNumberChange = { editNumberText = it.filter(Char::isDigit).take(4) },
+        onEditingNumberChange = {
+            val text = it.replace(',', '.')
+            if (Regex("[0-9]{0,4}(?:\\.[0-9]{0,3})?").matches(text)) editNumberText = text
+        },
         onCommitEdit = { commitGroupedDirectStt() },
         onCancelEdit = {
             editMarker = null
@@ -245,7 +264,10 @@ fun MapScreen(
             val groupByKey=activeGroups.associateBy{it.key}
             val savedGroups = draft.mapNotNull(groupByKey::get)
             vm.reorderOrders(savedGroups.flatMap{it.orders.map(Order::code)})
-            vm.replaceRouteStt(savedGroups.map { it.orders.map(Order::code) })
+            vm.saveManualRouteStt(savedGroups.map { it.orders.map(Order::code) },
+                savedGroups.flatMap { group -> group.orders.mapNotNull { order ->
+                    draftLabels[group.key]?.let { order.code to it }
+                } }.toMap())
             vm.learnStreetRoute(savedGroups.mapNotNull { it.orders.firstOrNull()?.code })
             editMarker = null
             editNumberText = ""
@@ -262,6 +284,7 @@ private fun BaseMapScreen(
     anchorPoint: MapPoint?,
     routeNumberingEnabled: Boolean,
     stableRouteNumbers: Map<String, Int>,
+    routeLabels: Map<String, String>,
     editingStt: Boolean,
     focusOrderCode: String?,
     onFocusConsumed: () -> Unit,
@@ -297,8 +320,8 @@ private fun BaseMapScreen(
 
     // groupRepresentative already carries coordinates from the matched customer.
     // Resolving a second customer by name/address here could move the pin to somebody else.
-    val mappedOrders = remember(orders, pendingOrdersPoint, routeNumberingEnabled, stableRouteNumbers) {
-        buildMapOrderMarkers(orders, pendingOrdersPoint, routeNumberingEnabled, stableRouteNumbers)
+    val mappedOrders = remember(orders, pendingOrdersPoint, routeNumberingEnabled, stableRouteNumbers, routeLabels) {
+        buildMapOrderMarkers(orders, pendingOrdersPoint, routeNumberingEnabled, stableRouteNumbers, routeLabels)
     }
     val selectedMarker = mappedOrders.firstOrNull { it.order.code == selectedOrderCode }
 
@@ -544,10 +567,10 @@ private fun MapOrderListRow(
                 OutlinedTextField(
                     value = editingNumberText,
                     onValueChange = onEditingNumberChange,
-                    modifier = Modifier.width(58.dp).height(52.dp).focusRequester(focusRequester),
+                    modifier = Modifier.width(78.dp).height(52.dp).focusRequester(focusRequester),
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Number,
+                        keyboardType = KeyboardType.Decimal,
                         imeAction = androidx.compose.ui.text.input.ImeAction.Done
                     ),
                     keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = {
@@ -559,12 +582,12 @@ private fun MapOrderListRow(
             } else {
                 Box(
                     Modifier
-                        .size(32.dp)
+                        .width(maxOf(32, marker.label.length * 8 + 8).dp).height(32.dp)
                         .clip(CircleShape)
                         .clickable { onNumberClick() },
                     contentAlignment = Alignment.Center
                 ) {
-                    RouteStateCircle(if (marker.showNumber) marker.number else null, marker.hasRealCoordinate, selected || editingStt)
+                    RouteStateCircle(if (marker.showNumber) marker.number else null, marker.hasRealCoordinate, selected || editingStt, marker.label)
                 }
             }
             Spacer(Modifier.width(4.dp))

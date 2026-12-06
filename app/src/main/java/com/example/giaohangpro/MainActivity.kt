@@ -1180,9 +1180,9 @@ fun SearchBox(value:String,onValueChange:(String)->Unit,onClear:()->Unit,onQrCli
 }
 
 @Composable
-internal fun RouteStateCircle(number: Int?, hasCoordinate: Boolean, selected: Boolean) {
+internal fun RouteStateCircle(number: Int?, hasCoordinate: Boolean, selected: Boolean, label: String? = number?.toString()) {
     Box(
-        Modifier.size(28.dp).clip(CircleShape).background(
+        Modifier.width(maxOf(28, (label?.length ?: 0) * 8 + 8).dp).height(28.dp).clip(CircleShape).background(
             when {
                 selected -> Color(0xFF168DE2)
                 hasCoordinate -> Orange
@@ -1191,7 +1191,7 @@ internal fun RouteStateCircle(number: Int?, hasCoordinate: Boolean, selected: Bo
         ),
         contentAlignment = Alignment.Center
     ) {
-        if (number != null) Text(number.toString(), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+        if (number != null) Text(label.orEmpty(), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
     }
 }
 
@@ -1219,10 +1219,35 @@ class MainViewModel(application: android.app.Application) : androidx.lifecycle.A
         }
     }
 
+    private val manualRouteLabels = mutableStateMapOf<String, String>().apply {
+        val obj = runCatching { JSONObject(prefs.getString("route_manual_labels_v1", "{}") ?: "{}") }.getOrElse { JSONObject() }
+        obj.keys().forEach { code -> ManualRouteNumber.parse(obj.optString(code))?.let { put(code, it) } }
+    }
+
+    fun hasManualRouteNumbers(): Boolean = manualRouteLabels.isNotEmpty()
+
+    fun routeLabelForGroup(codes: List<String>): String? =
+        codes.mapNotNull { manualRouteLabels[it] }.minByOrNull { it.toBigDecimal() }
+            ?: routeSttForGroup(codes)?.toString()
+
+    private fun nextRouteStt(): Int = maxOf(routeSttState.values.maxOrNull() ?: 0,
+        manualRouteLabels.values.maxOfOrNull { it.toBigDecimal().toInt() } ?: 0) + 1
+
+    fun saveManualRouteStt(groups: List<List<String>>, labels: Map<String, String>) {
+        routeSttState.clear()
+        manualRouteLabels.clear()
+        groups.forEachIndexed { index, codes -> codes.forEach { routeSttState[it] = index + 1 } }
+        groups.flatten().forEach { code -> labels[code]?.let(ManualRouteNumber::parse)?.let { manualRouteLabels[code] = it } }
+        persistRouteStt()
+    }
+
     private fun persistRouteStt() {
         val obj = JSONObject()
         routeSttState.forEach { (code, stt) -> obj.put(code, stt) }
-        prefs.edit().putString("route_stt_map_v1", obj.toString()).apply()
+        val labels = JSONObject()
+        manualRouteLabels.forEach { (code, label) -> labels.put(code, label) }
+        prefs.edit().putString("route_stt_map_v1", obj.toString())
+            .putString("route_manual_labels_v1", labels.toString()).apply()
     }
 
     fun routeSttFor(code: String): Int? = routeSttState[code]
@@ -1233,7 +1258,7 @@ class MainViewModel(application: android.app.Application) : androidx.lifecycle.A
     fun ensureRouteSttGroups(groups: List<List<String>>) {
         if (!routeNumberingEnabled) return
         var changed = false
-        var next = (routeSttState.values.maxOrNull() ?: 0) + 1
+        var next = nextRouteStt()
         groups.forEach { codes ->
             val existing = codes.mapNotNull { routeSttState[it] }.minOrNull()
             val stt = existing ?: next++
@@ -1248,6 +1273,7 @@ class MainViewModel(application: android.app.Application) : androidx.lifecycle.A
     }
 
     fun replaceRouteStt(groups: List<List<String>>) {
+        manualRouteLabels.clear()
         routeSttState.clear()
         groups.forEachIndexed { index, codes ->
             codes.forEach { code -> routeSttState[code] = index + 1 }
@@ -1267,11 +1293,12 @@ class MainViewModel(application: android.app.Application) : androidx.lifecycle.A
     }
 
     fun clearRouteNumbering() {
+        manualRouteLabels.clear()
         routeNumberingEnabled = false
         routeSttState.clear()
         prefs.edit()
             .putBoolean("route_numbering_enabled_v1", false)
-            .remove("route_stt_map_v1")
+            .remove("route_stt_map_v1").remove("route_manual_labels_v1")
             .apply()
     }
 
@@ -1652,7 +1679,7 @@ class MainViewModel(application: android.app.Application) : androidx.lifecycle.A
             }.forEach { group ->
                 val active = group.orders.filter { !it.locallyDelivered && !isTerminalOrderStatus(it.status) }
                 val stt = active.firstNotNullOfOrNull { routeSttState[it.code] }
-                    ?: ((routeSttState.values.maxOrNull() ?: 0) + 1)
+                    ?: (nextRouteStt())
                 active.filter { routeSttState[it.code] == null }.forEach { routeSttState[it.code] = stt; routeChanged = true }
             }
             if (routeChanged) { persistRouteStt(); if (!routeNumberingEnabled) enableRouteNumbering() }
@@ -1712,7 +1739,7 @@ class MainViewModel(application: android.app.Application) : androidx.lifecycle.A
         }
 
         if (!wasLocallyDelivered && codes.none { routeSttState[it] != null }) {
-            val nextStt = (routeSttState.values.maxOrNull() ?: 0) + 1
+            val nextStt = nextRouteStt()
             codes.forEach { routeSttState[it] = nextStt }
             persistRouteStt()
             if (!routeNumberingEnabled) enableRouteNumbering()

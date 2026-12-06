@@ -257,6 +257,7 @@ fun OrderListScreen(
                         }
                         DeliveryGroupCard(
                             routeStt = routeStt,
+                            routeLabel = vm.routeLabelForGroup(group.orders.map(Order::code)) ?: routeStt?.toString(),
                             group = group,
                             delivered = delivered,
                             onNumberClick = { group.orders.firstOrNull()?.let(onNumberClick) },

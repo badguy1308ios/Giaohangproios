@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.sp
 @Composable
 internal fun DeliveryGroupCard(
     routeStt: Int?,
+    routeLabel: String?,
     group: DeliveryGroup,
     delivered: Boolean,
     onNumberClick: () -> Unit,
@@ -72,8 +73,8 @@ internal fun DeliveryGroupCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (!delivered && group.orders.any { !isTerminalOrderStatus(it.status) }) {
-                        Box(Modifier.size(38.dp).clip(CircleShape).clickable { onNumberClick() }, contentAlignment = Alignment.Center) {
-                            RouteStateCircle(routeStt, deliveryGroupHasCoordinate(group), false)
+                        Box(Modifier.width(maxOf(38, (routeLabel?.length ?: 0) * 8 + 8).dp).height(38.dp).clip(CircleShape).clickable { onNumberClick() }, contentAlignment = Alignment.Center) {
+                            RouteStateCircle(routeStt, deliveryGroupHasCoordinate(group), false, routeLabel)
                         }
                     }
                     Spacer(Modifier.width(9.dp))
@@ -116,6 +117,7 @@ internal fun DeliveryGroupCard(
         SingleOrderDetailCard(
             order = primary,
             routeStt = routeStt,
+            routeLabel = routeLabel,
             hasRealCoordinate = deliveryGroupHasCoordinate(group),
             delivered = delivered,
             onNumberClick = onNumberClick,
@@ -178,6 +180,7 @@ private fun GroupedOrderDetail(
 private fun SingleOrderDetailCard(
     order: Order,
     routeStt: Int?,
+    routeLabel: String?,
     hasRealCoordinate: Boolean,
     delivered: Boolean,
     onNumberClick: () -> Unit,
@@ -199,9 +202,9 @@ private fun SingleOrderDetailCard(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (!delivered && !isTerminalOrderStatus(order.status)) {
                     Box(
-                        Modifier.size(38.dp).clip(CircleShape).clickable { onNumberClick() },
+                        Modifier.width(maxOf(38, (routeLabel?.length ?: 0) * 8 + 8).dp).height(38.dp).clip(CircleShape).clickable { onNumberClick() },
                         contentAlignment = Alignment.Center
-                    ) { RouteStateCircle(routeStt, hasRealCoordinate, false) }
+                    ) { RouteStateCircle(routeStt, hasRealCoordinate, false, routeLabel) }
                     Spacer(Modifier.width(7.dp))
                 }
                 OrderHeading(order, delivered, Modifier.weight(1f))
