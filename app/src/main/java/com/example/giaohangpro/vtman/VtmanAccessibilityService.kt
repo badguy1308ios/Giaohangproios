@@ -51,6 +51,7 @@ class VtmanAccessibilityService : AccessibilityService() {
     private var returnDeadline = 0L
     private var nextBackAt = 0L
     private var resultDeadline = 0L
+    private var emptyResultSince: Long? = null
     private var resultStableWaybill = ""
     private var resultStableSignature = ""
     private var resultStableTicks = 0
@@ -241,6 +242,7 @@ class VtmanAccessibilityService : AccessibilityService() {
         if (deadline > 0L) deadline += pausedDuration
         if (returnDeadline > 0L) returnDeadline += pausedDuration
         if (resultDeadline > 0L) resultDeadline += pausedDuration
+        emptyResultSince = null
         if (nextBackAt > 0L) nextBackAt += pausedDuration
         if (phoneReadNotBefore > 0L) phoneReadNotBefore += pausedDuration
         mode = pausedMode
@@ -370,6 +372,7 @@ class VtmanAccessibilityService : AccessibilityService() {
         resultStableWaybill = mv
         resultStableSignature = ""
         resultStableTicks = 0
+        emptyResultSince = null
         resultDeadline=System.currentTimeMillis()+5000L
         VtmanQueueController.report("Đang chờ kết quả $mv")
         schedule(500)
@@ -379,6 +382,7 @@ class VtmanAccessibilityService : AccessibilityService() {
         // Dismiss a leftover picker before parsing/searching another card.
         if (phonePickerTexts(root).any { VtmanPhonePicker.isTitle(it.value) }) {
             performGlobalAction(GLOBAL_ACTION_BACK)
+            emptyResultSince = null
             resultDeadline = System.currentTimeMillis() + 2500L
             schedule(350)
             return
@@ -388,17 +392,32 @@ class VtmanAccessibilityService : AccessibilityService() {
         val resultStrings=root.collectResultStrings()
         val hasCurrentResult=resultStrings.any { VtmanFixedBlockParser.containsExpectedWaybill(it,mv) }
         if (!hasCurrentResult) {
-            if (System.currentTimeMillis()<resultDeadline) { schedule(250); return }
+            val fastReconciliation = root.packageName?.toString() == pkg &&
+                VtmanQueueController.isAutoSession() && VtmanQueueController.currentAlreadyExists()
+            val timedOut = System.currentTimeMillis() >= resultDeadline
+            if (!fastReconciliation && !timedOut) { schedule(250); return }
             val searchField = root.findSearch()
             val searchText = searchField?.text?.toString().orEmpty()
             searchField?.recycle()
             val explicitlyEmpty = VtmanOrderReconciliation.confirmsEmpty(
                 mv, searchText, resultStrings, root.collectResultPositionedTexts().visibleWaybillCodes()
             )
-            if (explicitlyEmpty) skipNoDataAndContinue(mv)
-            else retryCurrentOrFail(mv, "Chưa đọc được kết quả $mv; giữ lại mã để thử lại")
+            if (explicitlyEmpty) {
+                if (fastReconciliation) {
+                    // The old empty message may linger while VTMan applies the new search.
+                    val now = SystemClock.elapsedRealtime()
+                    val since = emptyResultSince ?: now.also { emptyResultSince = it }
+                    if (now - since < 500L) { schedule(250); return }
+                }
+                skipNoDataAndContinue(mv)
+            } else {
+                emptyResultSince = null
+                if (!timedOut) schedule(250)
+                else retryCurrentOrFail(mv, "Chưa đọc được kết quả $mv; giữ lại mã để thử lại")
+            }
             return
         }
+        emptyResultSince = null
 
         if (VtmanQueueController.currentAlreadyExists()) {
             val status = VtmanIconBlockParser.readStatus(root.collectResultElements(), mv)
