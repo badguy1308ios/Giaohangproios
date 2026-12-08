@@ -392,10 +392,10 @@ class VtmanAccessibilityService : AccessibilityService() {
         val resultStrings=root.collectResultStrings()
         val hasCurrentResult=resultStrings.any { VtmanFixedBlockParser.containsExpectedWaybill(it,mv) }
         if (!hasCurrentResult) {
-            val fastReconciliation = root.packageName?.toString() == pkg &&
-                VtmanQueueController.isAutoSession() && VtmanQueueController.currentAlreadyExists()
+            val fastEmptyCheck = root.packageName?.toString() == pkg &&
+                VtmanQueueController.isAutoSession()
             val timedOut = System.currentTimeMillis() >= resultDeadline
-            if (!fastReconciliation && !timedOut) { schedule(250); return }
+            if (!fastEmptyCheck && !timedOut) { schedule(250); return }
             val searchField = root.findSearch()
             val searchText = searchField?.text?.toString().orEmpty()
             searchField?.recycle()
@@ -403,7 +403,7 @@ class VtmanAccessibilityService : AccessibilityService() {
                 mv, searchText, resultStrings, root.collectResultPositionedTexts().visibleWaybillCodes()
             )
             if (explicitlyEmpty) {
-                if (fastReconciliation) {
+                if (fastEmptyCheck) {
                     // The old empty message may linger while VTMan applies the new search.
                     val now = SystemClock.elapsedRealtime()
                     val since = emptyResultSince ?: now.also { emptyResultSince = it }
