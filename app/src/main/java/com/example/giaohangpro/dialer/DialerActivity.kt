@@ -9,6 +9,7 @@ import androidx.core.view.WindowCompat
 import android.app.role.RoleManager
 import android.content.Intent
 import android.content.pm.PackageManager
+import com.example.giaohangpro.R
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -36,8 +37,12 @@ class DialerActivity : Activity() {
         private val GREEN = Color.rgb(25, 180, 83)
         private val TEXT = Color.rgb(48, 48, 48)
         private val MUTED = Color.rgb(120, 120, 120)
-        private val SOFT = Color.rgb(247, 247, 247)
-        private val BORDER = Color.rgb(228, 228, 228)
+        private val PAGE = Color.rgb(232, 229, 224)
+        private val CARD = Color.rgb(240, 237, 232)
+        private val SOFT = Color.rgb(221, 217, 211)
+        private val KEY = Color.rgb(214, 210, 204)
+        private val STRIP = Color.rgb(216, 212, 206)
+        private val BORDER = Color.rgb(175, 169, 161)
     }
 
     private lateinit var number: EditText
@@ -78,14 +83,14 @@ class DialerActivity : Activity() {
     private fun buildDialerView(incomingPhone: String): View {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.WHITE)
+            setBackgroundColor(PAGE)
         }
 
         root.addView(buildHeader())
 
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
+            gravity = Gravity.CENTER
             setPadding(dp(16), dp(16), dp(16), dp(8))
         }
         root.addView(content, LinearLayout.LayoutParams(-1, 0, 1f))
@@ -94,16 +99,14 @@ class DialerActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(12), dp(10), dp(12), dp(10))
-            background = rounded(Color.WHITE, dp(18).toFloat(), BORDER, dp(1))
+            background = rounded(CARD, dp(12).toFloat(), BORDER, dp(1))
             visibility = View.GONE
         }
 
-        val avatar = TextView(this).apply {
-            text = "●"
-            textSize = 36f
-            gravity = Gravity.CENTER
-            setTextColor(Color.rgb(103, 162, 232))
-            background = rounded(Color.rgb(236, 244, 255), dp(28).toFloat())
+        val avatar = icon(R.drawable.dialer_person, Color.WHITE).apply {
+            val inset = dp(10)
+            setPadding(inset, inset, inset, inset)
+            background = rounded(Color.rgb(147, 183, 230), dp(28).toFloat())
         }
         customerCard.addView(avatar, LinearLayout.LayoutParams(dp(54), dp(54)))
 
@@ -125,12 +128,10 @@ class DialerActivity : Activity() {
         customerTextWrap.addView(customerAddress)
         customerCard.addView(customerTextWrap, LinearLayout.LayoutParams(0, -2, 1f))
 
-        customerCard.addView(TextView(this).apply {
-            text = "⌖"
-            textSize = 24f
-            gravity = Gravity.CENTER
-            setTextColor(Color.rgb(30, 139, 232))
-        }, LinearLayout.LayoutParams(dp(42), dp(42)))
+        customerCard.addView(icon(R.drawable.dialer_pin, Color.rgb(12, 113, 190)).apply {
+            val inset = dp(6)
+            setPadding(inset, inset, inset, inset)
+        }, LinearLayout.LayoutParams(dp(38), dp(38)))
 
         content.addView(customerCard, LinearLayout.LayoutParams(-1, -2).apply {
             bottomMargin = dp(12)
@@ -178,12 +179,13 @@ class DialerActivity : Activity() {
                     gravity = Gravity.CENTER
                     text = if (letters.isBlank()) digit else "$digit\n$letters"
                     textSize = 23f
+                    setTypeface(typeface, Typeface.BOLD)
                     if (letters.isNotBlank()) text = android.text.SpannableString("$digit\n$letters").apply {
                         setSpan(android.text.style.RelativeSizeSpan(0.62f), 2, length, 0)
                     }
                     setTextColor(TEXT)
                     setLineSpacing(-dp(2).toFloat(), 0.94f)
-                    background = rounded(Color.rgb(225, 225, 225), dp(12).toFloat())
+                    background = rounded(KEY, dp(12).toFloat())
                     setOnClickListener { appendDigit(digit) }
                     setOnLongClickListener {
                         if (digit == "0") {
@@ -206,7 +208,7 @@ class DialerActivity : Activity() {
             setPadding(0, dp(4), 0, dp(4))
         }
 
-        val addContact = actionTile("♙", "Thêm liên hệ") { openContacts() }
+        val addContact = actionTile(R.drawable.dialer_contact_add, "Thêm liên hệ") { openContacts() }
         actions.addView(addContact, LinearLayout.LayoutParams(0, dp(68), 1f))
 
         val callButton = ImageView(this).apply {
@@ -223,7 +225,7 @@ class DialerActivity : Activity() {
             marginEnd = dp(18)
         })
 
-        val delete = actionTile("⌫", "Xóa số") {
+        val delete = actionTile(R.drawable.dialer_erase, "Xóa số") {
             val editable = number.text
             if (editable.isNotEmpty()) editable.delete(editable.length - 1, editable.length)
         }.apply {
@@ -238,12 +240,18 @@ class DialerActivity : Activity() {
         defaultDialerButton = TextView(this).apply {
             gravity = Gravity.CENTER
             textSize = 13f
-            setTextColor(MUTED)
-            setPadding(dp(12), dp(9), dp(12), dp(9))
-            background = rounded(Color.rgb(230, 230, 230), dp(12).toFloat())
+            setSingleLine(true)
+            if (android.os.Build.VERSION.SDK_INT >= 26) {
+                setAutoSizeTextTypeUniformWithConfiguration(8, 13, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
+            } else {
+                textSize = 9f
+            }
+            setTextColor(TEXT)
+            setPadding(dp(8), dp(5), dp(8), dp(5))
+            background = rounded(STRIP, dp(12).toFloat())
             setOnClickListener { requestDialerRole() }
         }
-        content.addView(defaultDialerButton, LinearLayout.LayoutParams(-1, -2).apply {
+        content.addView(defaultDialerButton, LinearLayout.LayoutParams(-1, dp(34)).apply {
             topMargin = dp(8)
         })
 
@@ -269,13 +277,6 @@ class DialerActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
         })
 
-        bar.addView(TextView(this).apply {
-            text = "⚙"
-            textSize = 25f
-            gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
-        }, LinearLayout.LayoutParams(dp(46), dp(46)))
-
         return bar
     }
 
@@ -284,25 +285,25 @@ class DialerActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
             setPadding(dp(4), dp(5), dp(4), dp(6))
-            background = rounded(Color.WHITE, 0f, BORDER, dp(1))
+            background = rounded(PAGE, 0f, BORDER, dp(1))
         }
-        nav.addView(navItem("▦", "Bàn phím", true), LinearLayout.LayoutParams(0, dp(54), 1f))
-        nav.addView(navItem("◷", "Gần đây", false), LinearLayout.LayoutParams(0, dp(54), 1f))
-        nav.addView(navItem("♟", "Khách hàng", false), LinearLayout.LayoutParams(0, dp(54), 1f))
-        nav.addView(navItem("⚙", "Cài đặt", false), LinearLayout.LayoutParams(0, dp(54), 1f))
+        nav.addView(navItem(R.drawable.dialer_keypad, "Bàn phím", true), LinearLayout.LayoutParams(0, dp(54), 1f))
+        nav.addView(navItem(R.drawable.dialer_recents, "Gần đây", false), LinearLayout.LayoutParams(0, dp(54), 1f))
         return nav
     }
 
-    private fun navItem(icon: String, label: String, active: Boolean): View =
+    private fun icon(resource: Int, color: Int) = ImageView(this).apply {
+        setImageResource(resource)
+        setColorFilter(color)
+        scaleType = ImageView.ScaleType.FIT_CENTER
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
+
+    private fun navItem(icon: Int, label: String, active: Boolean): View =
         LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            addView(TextView(this@DialerActivity).apply {
-                text = icon
-                textSize = 21f
-                gravity = Gravity.CENTER
-                setTextColor(if (active) BRAND else MUTED)
-            })
+            addView(icon(icon, if (active) BRAND else MUTED), LinearLayout.LayoutParams(dp(22), dp(22)))
             addView(TextView(this@DialerActivity).apply {
                 text = label
                 textSize = 11f
@@ -312,17 +313,12 @@ class DialerActivity : Activity() {
             })
         }
 
-    private fun actionTile(icon: String, label: String, action: () -> Unit): LinearLayout =
+    private fun actionTile(icon: Int, label: String, action: () -> Unit): LinearLayout =
         LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setOnClickListener { action() }
-            addView(TextView(this@DialerActivity).apply {
-                text = icon
-                textSize = 25f
-                gravity = Gravity.CENTER
-                setTextColor(TEXT)
-            })
+            addView(icon(icon, TEXT), LinearLayout.LayoutParams(dp(29), dp(29)))
             addView(TextView(this@DialerActivity).apply {
                 text = label
                 textSize = 11f
@@ -385,7 +381,7 @@ class DialerActivity : Activity() {
         } else {
             "Đặt GiaoHangPro làm ứng dụng gọi điện mặc định"
         }
-        defaultDialerButton.setTextColor(if (isDefault) Color.rgb(130, 130, 130) else BRAND)
+        defaultDialerButton.setTextColor(if (isDefault) TEXT else BRAND)
         defaultDialerButton.isEnabled = !isDefault
     }
 
