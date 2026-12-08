@@ -32,6 +32,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import com.example.giaohangpro.dialer.AutoExportDialerBridge
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -838,6 +839,8 @@ private fun VtmanExportScreen(vm: MainViewModel, onBack: () -> Unit) {
                 }
             }
 
+            ExportDialerSwitch()
+
             Card(
                 Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(14.dp),
@@ -1000,6 +1003,7 @@ private fun AutoExportScreen(vm: MainViewModel, onBack: () -> Unit) {
                 Spacer(Modifier.width(7.dp))
                 Text("NẠP MVĐ TỪ FILE CSV", fontWeight = FontWeight.Bold)
             }
+            ExportDialerSwitch()
             Button(
                 onClick = {
                     when {
@@ -2096,4 +2100,36 @@ class MainViewModel(application: android.app.Application) : androidx.lifecycle.A
         }
     }
 
+}
+
+
+@Composable
+private fun ExportDialerSwitch() {
+    val context = LocalContext.current
+    var enabled by remember { mutableStateOf(AutoExportDialerBridge.isEnabled(context)) }
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(10.dp),
+        color = Color.Transparent,
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFB4B0AA))
+    ) {
+        Row(
+            Modifier.padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text("Dùng Dialer GHP", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Navy)
+                Text(if (enabled) "Lấy số ngầm" else "Dùng Dialer mặc định", fontSize = 12.sp, color = TextGray)
+            }
+            Switch(
+                checked = enabled,
+                onCheckedChange = {
+                    AutoExportDialerBridge.setEnabled(context, it)
+                    enabled = it
+                },
+                colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFFE97928), checkedThumbColor = Color.White)
+            )
+        }
+    }
 }

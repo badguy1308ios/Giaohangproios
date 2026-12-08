@@ -1,5 +1,6 @@
 package com.example.giaohangpro.vtman
 
+import com.example.giaohangpro.dialer.AutoExportDialerBridge
 import android.accessibilityservice.AccessibilityService
 import android.content.Intent
 import android.graphics.Path
@@ -19,6 +20,32 @@ class VtmanAccessibilityService : AccessibilityService() {
 
     private val h = Handler(Looper.getMainLooper())
     private var pkg: String? = null
+    private var hiddenWaybill: String? = null
+    private var hiddenNumber: String? = null
+
+    internal fun receiveHiddenPhone(phone: String): Boolean {
+        val expected = hiddenWaybill ?: return false
+        if (mode != 4 || hiddenNumber != null || System.currentTimeMillis() > deadline ||
+            VtmanQueueController.nextWaybill() != expected || !VtmanQueueController.activeMatchesCurrent()) return false
+        hiddenNumber = phone
+        VtmanQueueController.addAutoLog("Đã nhận số từ Dialer cho $expected · chờ màn hình VTMAN")
+        schedule(120)
+        return true
+    }
+
+    private fun clearHiddenPhone() {
+        hiddenWaybill = null
+        hiddenNumber = null
+    }
+
+    private fun stopHiddenPhone(waybill: String) {
+        val reason = if (hiddenNumber == null) "Dialer chưa gửi số đã xác nhận"
+            else "đã nhận số nhưng chưa thấy lại đúng MVĐ trên VTMAN"
+        clearHiddenPhone()
+        mode = 0
+        VtmanQueueController.fail("Dừng tại $waybill: $reason. Mở Gạch phát offline rồi bấm Chạy lại.")
+    }
+
     private var mode = 0
     private var deadline = 0L
     private var returnDeadline = 0L
@@ -78,6 +105,7 @@ class VtmanAccessibilityService : AccessibilityService() {
     }
 
     private fun detach() {
+        clearHiddenPhone()
         val wasRunning = mode != 0
         mode = 0
         h.removeCallbacksAndMessages(null)
@@ -193,7 +221,8 @@ class VtmanAccessibilityService : AccessibilityService() {
 
     fun pause() = safely {
         if (mode <= 1) return@safely
-        pausedMode = mode
+        pausedMode = if (hiddenWaybill != null) 2 else mode
+        clearHiddenPhone()
         pausedAt = System.currentTimeMillis()
         mode = 0
         h.removeCallbacksAndMessages(null)
@@ -221,7 +250,7 @@ class VtmanAccessibilityService : AccessibilityService() {
         schedule(100)
     }
 
-    fun stop() { mode=0; pausedMode=0; pausedAt=0L; h.removeCallbacksAndMessages(null); tickScheduled=false; rootMissingSince=null; resultStableWaybill=""; resultStableSignature=""; resultStableTicks=0; phoneReadNotBefore=0L; phoneScreenBaseline=""; phoneCandidate=""; phoneCandidateSince=0L; phoneSurfaceSeenAt=0L; autoTarget=0; autoWaybills.clear(); autoSeekingTop=false; autoLastSignature=""; autoStableTicks=0; retryWaybill=""; retryAttempt=0; VtmanOverlayService.clearCallPointUi(); VtmanQueueController.report("Đã dừng") }
+    fun stop() { clearHiddenPhone(); mode=0; pausedMode=0; pausedAt=0L; h.removeCallbacksAndMessages(null); tickScheduled=false; rootMissingSince=null; resultStableWaybill=""; resultStableSignature=""; resultStableTicks=0; phoneReadNotBefore=0L; phoneScreenBaseline=""; phoneCandidate=""; phoneCandidateSince=0L; phoneSurfaceSeenAt=0L; autoTarget=0; autoWaybills.clear(); autoSeekingTop=false; autoLastSignature=""; autoStableTicks=0; retryWaybill=""; retryAttempt=0; VtmanOverlayService.clearCallPointUi(); VtmanQueueController.report("Đã dừng") }
 
     private fun resetRetry(waybill: String) {
         if (retryWaybill == waybill) {
@@ -259,6 +288,7 @@ class VtmanAccessibilityService : AccessibilityService() {
     }
 
     fun skipErroredWaybill() = safely {
+        clearHiddenPhone()
         val skipped = VtmanQueueController.skipCurrentByUser()
         if (skipped == null) {
             VtmanQueueController.fail("Không có MVĐ để bỏ qua")
@@ -283,6 +313,13 @@ class VtmanAccessibilityService : AccessibilityService() {
 
     private fun process() {
         if (mode <= 1) return
+        hiddenWaybill?.let { expected ->
+            if (mode != 4 || expected != VtmanQueueController.nextWaybill() ||
+                System.currentTimeMillis() > deadline) {
+                stopHiddenPhone(expected)
+                return
+            }
+        }
         val root=rootInActiveWindow ?: run {
             val now = SystemClock.elapsedRealtime()
             val since = rootMissingSince ?: now.also { rootMissingSince = it }
@@ -453,7 +490,9 @@ class VtmanAccessibilityService : AccessibilityService() {
         phoneCandidate = ""
         phoneCandidateSince = 0L
         phoneSurfaceSeenAt = 0L
+        if (AutoExportDialerBridge.canCapture(this)) hiddenWaybill = mv
         if (!tap(p.x,p.y)) {
+            clearHiddenPhone()
             retryCurrentOrFail(mv, "Không bấm được nút gọi của $mv")
             return
         }
@@ -494,6 +533,22 @@ class VtmanAccessibilityService : AccessibilityService() {
         val phonePickerVisible = pickerTexts.any { VtmanPhonePicker.isTitle(it.value) }
         val currentPackage = root.packageName?.toString()
         val outsideVtman = currentPackage != pkg
+
+        if (hiddenWaybill == mv) {
+            if (phonePickerVisible) {
+                clearHiddenPhone()
+            } else {
+                val captured = hiddenNumber
+                if (captured != null && currentPackage == pkg && root.collectResultStrings()
+                        .any { VtmanFixedBlockParser.containsExpectedWaybill(it, mv) }) {
+                    clearHiddenPhone()
+                    acceptPhone(captured, mv, now, phonePickerVisible = false, pickerTexts = emptyList(), hidden = true)
+                } else {
+                    schedule(120)
+                }
+                return
+            }
+        }
 
         // Khi có bảng chọn nhiều số, chỉ đọc các node nằm dưới tiêu đề popup.
         // Không quét toàn màn hình vì nền phía sau có thể chứa SĐT của MVĐ khác.
@@ -549,50 +604,49 @@ class VtmanAccessibilityService : AccessibilityService() {
             return
         }
 
-        run {
-            VtmanQueueController.updatePhone(phone)
-            if (VtmanQueueController.missingActiveFields().isNotEmpty()) {
-                retryCurrentOrFail(mv, "Đơn $mv còn thiếu dữ liệu", returnToVtman = true)
-                return
-            }
-            if (VtmanQueueController.finalizeCurrent() == null) {
-                retryCurrentOrFail(mv, "Không thể lưu SĐT vì MVĐ hiện tại đã thay đổi", returnToVtman = true)
-                return
-            }
-            resetRetry(mv)
-            lastAcceptedPhone = phone
-            firstPhoneOfDataSession = false
-            previousSessionLastPhone = ""
-            phoneScreenBaseline = ""
-            phoneCandidate = ""
-            phoneCandidateSince = 0L
-            phoneSurfaceSeenAt = 0L
-            returnDeadline = now + 9_000L
-            nextBackAt = now + 500L
+        acceptPhone(phone, mv, now, phonePickerVisible, pickerTexts)
+    }
 
-            if (phonePickerVisible) {
-                mode=6
-                val y = VtmanPhonePicker.backdropY(pickerTexts, orderWindowBounds.top, orderWindowBounds.bottom)
-                if (y != null && tap(orderWindowBounds.exactCenterX(), y)) {
-                    nextBackAt = now + 1_200L
-                } else {
-                    performGlobalAction(GLOBAL_ACTION_BACK)
-                    nextBackAt = 0L
-                }
-                VtmanQueueController.report("Đã lấy SĐT đầu tiên $phone · đang đóng danh sách số")
-            } else {
-                // Chưa Back ngay khi vừa đọc được số ở ứng dụng ngoài.
-                // Chờ màn hình ổn định rồi waitReturn mới phát lệnh Back.
-                mode=5
-                VtmanQueueController.report("Đã lấy SĐT $phone · đang quay lại Gạch phát offline")
-            }
-            schedule(250)
+    private fun acceptPhone(phone: String, mv: String, now: Long, phonePickerVisible: Boolean,
+                            pickerTexts: List<VtmanScreenText>, hidden: Boolean = false) {
+        VtmanQueueController.updatePhone(phone)
+        if (VtmanQueueController.missingActiveFields().isNotEmpty()) {
+            retryCurrentOrFail(mv, "Đơn $mv còn thiếu dữ liệu", returnToVtman = !hidden)
             return
         }
+        if (VtmanQueueController.finalizeCurrent() == null) {
+            retryCurrentOrFail(mv, "Không thể lưu SĐT vì MVĐ hiện tại đã thay đổi", returnToVtman = !hidden)
+            return
+        }
+        resetRetry(mv)
+        lastAcceptedPhone = phone
+        firstPhoneOfDataSession = false
+        previousSessionLastPhone = ""
+        phoneScreenBaseline = ""
+        phoneCandidate = ""
+        phoneCandidateSince = 0L
+        phoneSurfaceSeenAt = 0L
+        returnDeadline = now + 9_000L
+        nextBackAt = now + 500L
 
-        if (now>deadline) {
-            retryCurrentOrFail(mv, "Không đọc được SĐT của $mv", returnToVtman = true)
-        } else schedule(180)
+        if (phonePickerVisible) {
+            mode=6
+            val y = VtmanPhonePicker.backdropY(pickerTexts, orderWindowBounds.top, orderWindowBounds.bottom)
+            if (y != null && tap(orderWindowBounds.exactCenterX(), y)) {
+                nextBackAt = now + 1_200L
+            } else {
+                performGlobalAction(GLOBAL_ACTION_BACK)
+                nextBackAt = 0L
+            }
+            VtmanQueueController.report("Đã lấy SĐT đầu tiên $phone · đang đóng danh sách số")
+        } else {
+            // Chưa Back ngay khi vừa đọc được số ở ứng dụng ngoài.
+            // Chờ màn hình ổn định rồi waitReturn mới phát lệnh Back.
+            mode=5
+            VtmanQueueController.report(if (hidden) "Đã nhận SĐT ngầm cho $mv" else "Đã lấy SĐT $phone · đang quay lại Gạch phát offline")
+        }
+        schedule(250)
+        return
     }
 
     private fun waitPhonePickerDismissed(root: AccessibilityNodeInfo) {
