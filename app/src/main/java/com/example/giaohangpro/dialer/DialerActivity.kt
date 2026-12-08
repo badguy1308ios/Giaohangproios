@@ -66,11 +66,6 @@ class DialerActivity : Activity() {
         window.navigationBarColor = Color.BLACK
 
         val incomingPhone = intent?.data?.schemeSpecificPart.orEmpty()
-        if (incomingPhone.isNotBlank() && AutoExportDialerBridge.consumeIfNeeded(this, intent, referrer)) {
-            finish()
-            return
-        }
-
         keypadScreen = buildDialerView(incomingPhone)
         setContentView(withSystemBars(keypadScreen))
         maybeRequestDefaultDialerOnFirstOpen()
@@ -258,14 +253,6 @@ class DialerActivity : Activity() {
             topMargin = dp(8)
         })
 
-        content.addView(android.widget.Switch(this).apply {
-            text = "Thử lấy SĐT ngầm từ VTMAN"
-            setTextColor(TEXT)
-            isChecked = AutoExportDialerBridge.enabled(this@DialerActivity)
-            setOnCheckedChangeListener { _, enabled ->
-                AutoExportDialerBridge.setEnabled(this@DialerActivity, enabled)
-            }
-        }, LinearLayout.LayoutParams(-1, -2))
         root.addView(buildBottomNav())
         return root
     }

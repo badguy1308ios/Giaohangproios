@@ -9,15 +9,7 @@ import com.example.giaohangpro.vtman.VtmanQueueController
 
 internal object AutoExportDialerBridge {
     private const val PACKAGE = "com.viettelpost.vtman"
-    private const val KEY = "hidden_capture_enabled"
-    private fun prefs(context: Context) = context.getSharedPreferences("dialer_capture_test", Context.MODE_PRIVATE)
-
-    fun enabled(context: Context) = prefs(context).getBoolean(KEY, false)
-    fun setEnabled(context: Context, enabled: Boolean) {
-        prefs(context).edit().putBoolean(KEY, enabled).apply()
-    }
-
-    fun canCapture(context: Context): Boolean = enabled(context) &&
+    fun canCapture(context: Context): Boolean =
         context.getSystemService(TelecomManager::class.java)?.defaultDialerPackage == context.packageName
 
     fun consumeIfNeeded(activity: Activity, intent: Intent?, referrer: Uri?): Boolean {

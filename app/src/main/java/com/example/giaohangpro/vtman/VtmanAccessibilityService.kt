@@ -28,20 +28,22 @@ class VtmanAccessibilityService : AccessibilityService() {
         if (mode != 4 || hiddenNumber != null || System.currentTimeMillis() > deadline ||
             VtmanQueueController.nextWaybill() != expected || !VtmanQueueController.activeMatchesCurrent()) return false
         hiddenNumber = phone
+        VtmanQueueController.addAutoLog("Đã nhận số từ Dialer cho $expected · chờ màn hình VTMAN")
         schedule(120)
         return true
     }
 
-    private fun clearHiddenPhone(disableIfWaiting: Boolean = false) {
-        if (disableIfWaiting && hiddenWaybill != null) AutoExportDialerBridge.setEnabled(this, false)
+    private fun clearHiddenPhone() {
         hiddenWaybill = null
         hiddenNumber = null
     }
 
     private fun stopHiddenPhone(waybill: String) {
-        clearHiddenPhone(disableIfWaiting = true)
+        val reason = if (hiddenNumber == null) "Dialer chưa gửi số đã xác nhận"
+            else "đã nhận số nhưng chưa thấy lại đúng MVĐ trên VTMAN"
+        clearHiddenPhone()
         mode = 0
-        VtmanQueueController.fail("Dừng tại $waybill: chưa xác nhận được SĐT ngầm. Cách lấy cũ đã được bật lại; mở Gạch phát offline rồi bấm Chạy.")
+        VtmanQueueController.fail("Dừng tại $waybill: $reason. Mở Gạch phát offline rồi bấm Chạy lại.")
     }
 
     private var mode = 0
@@ -103,7 +105,7 @@ class VtmanAccessibilityService : AccessibilityService() {
     }
 
     private fun detach() {
-        clearHiddenPhone(disableIfWaiting = true)
+        clearHiddenPhone()
         val wasRunning = mode != 0
         mode = 0
         h.removeCallbacksAndMessages(null)
@@ -220,7 +222,7 @@ class VtmanAccessibilityService : AccessibilityService() {
     fun pause() = safely {
         if (mode <= 1) return@safely
         pausedMode = if (hiddenWaybill != null) 2 else mode
-        clearHiddenPhone(disableIfWaiting = true)
+        clearHiddenPhone()
         pausedAt = System.currentTimeMillis()
         mode = 0
         h.removeCallbacksAndMessages(null)
@@ -248,7 +250,7 @@ class VtmanAccessibilityService : AccessibilityService() {
         schedule(100)
     }
 
-    fun stop() { clearHiddenPhone(disableIfWaiting = true); mode=0; pausedMode=0; pausedAt=0L; h.removeCallbacksAndMessages(null); tickScheduled=false; rootMissingSince=null; resultStableWaybill=""; resultStableSignature=""; resultStableTicks=0; phoneReadNotBefore=0L; phoneScreenBaseline=""; phoneCandidate=""; phoneCandidateSince=0L; phoneSurfaceSeenAt=0L; autoTarget=0; autoWaybills.clear(); autoSeekingTop=false; autoLastSignature=""; autoStableTicks=0; retryWaybill=""; retryAttempt=0; VtmanOverlayService.clearCallPointUi(); VtmanQueueController.report("Đã dừng") }
+    fun stop() { clearHiddenPhone(); mode=0; pausedMode=0; pausedAt=0L; h.removeCallbacksAndMessages(null); tickScheduled=false; rootMissingSince=null; resultStableWaybill=""; resultStableSignature=""; resultStableTicks=0; phoneReadNotBefore=0L; phoneScreenBaseline=""; phoneCandidate=""; phoneCandidateSince=0L; phoneSurfaceSeenAt=0L; autoTarget=0; autoWaybills.clear(); autoSeekingTop=false; autoLastSignature=""; autoStableTicks=0; retryWaybill=""; retryAttempt=0; VtmanOverlayService.clearCallPointUi(); VtmanQueueController.report("Đã dừng") }
 
     private fun resetRetry(waybill: String) {
         if (retryWaybill == waybill) {
@@ -286,7 +288,7 @@ class VtmanAccessibilityService : AccessibilityService() {
     }
 
     fun skipErroredWaybill() = safely {
-        clearHiddenPhone(disableIfWaiting = true)
+        clearHiddenPhone()
         val skipped = VtmanQueueController.skipCurrentByUser()
         if (skipped == null) {
             VtmanQueueController.fail("Không có MVĐ để bỏ qua")
