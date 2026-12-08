@@ -2,10 +2,6 @@ package com.example.giaohangpro.dialer
 
 import android.Manifest
 import android.app.Activity
-import android.app.AlertDialog
-import android.provider.CallLog
-import java.text.DateFormat
-import java.util.Date
 import android.widget.ImageView
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -49,6 +45,8 @@ class DialerActivity : Activity() {
         private val BORDER = Color.rgb(175, 169, 161)
     }
 
+    private lateinit var keypadScreen: View
+    private var recentScreen: DialerRecentsView? = null
     private lateinit var number: EditText
     private lateinit var customerCard: LinearLayout
     private lateinit var customerName: TextView
@@ -73,7 +71,8 @@ class DialerActivity : Activity() {
             return
         }
 
-        setContentView(withSystemBars(buildDialerView(incomingPhone)))
+        keypadScreen = buildDialerView(incomingPhone)
+        setContentView(withSystemBars(keypadScreen))
         maybeRequestDefaultDialerOnFirstOpen()
         refreshDefaultDialerState()
         refreshCustomer()
@@ -429,44 +428,22 @@ class DialerActivity : Activity() {
             ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.READ_CALL_LOG), 4005)
             return
         }
-        Thread {
-            val entries = runCatching {
-                val items = mutableListOf<Pair<String, String>>()
-                val columns = arrayOf(CallLog.Calls.NUMBER, CallLog.Calls.CACHED_NAME, CallLog.Calls.DATE, CallLog.Calls.TYPE)
-                contentResolver.query(CallLog.Calls.CONTENT_URI, columns, null, null, CallLog.Calls.DEFAULT_SORT_ORDER)?.use { rows ->
-                    val dates = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
-                    while (items.size < 80 && rows.moveToNext()) {
-                        val phone = rows.getString(0).orEmpty()
-                        val name = rows.getString(1).orEmpty()
-                        val kind = when (rows.getInt(3)) {
-                            CallLog.Calls.INCOMING_TYPE -> "Gọi đến"
-                            CallLog.Calls.OUTGOING_TYPE -> "Gọi đi"
-                            CallLog.Calls.MISSED_TYPE -> "Gọi nhỡ"
-                            else -> "Cuộc gọi"
-                        }
-                        items.add(phone to "${name.ifBlank { phone.ifBlank { "Không rõ số" } }} · $kind\n${dates.format(Date(rows.getLong(2)))}")
-                    }
-                }
-                items
-            }
-            runOnUiThread {
-                if (isFinishing || isDestroyed) return@runOnUiThread
-                val calls = entries.getOrNull()
-                val dialog = AlertDialog.Builder(this).setTitle("Gần đây").setNegativeButton("Đóng", null)
-                if (calls.isNullOrEmpty()) {
-                    dialog.setMessage(if (calls == null) "Không đọc được lịch sử cuộc gọi" else "Chưa có cuộc gọi")
-                } else {
-                    dialog.setItems(calls.map { it.second }.toTypedArray()) { _, index ->
-                        val phone = calls[index].first
-                        if (phone.any(Char::isDigit)) {
-                            number.setText(phone)
-                            number.setSelection(number.text.length)
-                        }
-                    }
-                }
-                dialog.show()
-            }
-        }.start()
+        if (recentScreen != null) return
+        val screen = DialerRecentsView(this, ::showKeypad)
+        recentScreen = screen
+        setContentView(withSystemBars(screen))
+        screen.load()
+    }
+
+    private fun showKeypad() {
+        recentScreen = null
+        (keypadScreen.parent as? android.view.ViewGroup)?.removeView(keypadScreen)
+        setContentView(withSystemBars(keypadScreen))
+    }
+
+    @Deprecated("Back from recent calls returns to the keypad")
+    override fun onBackPressed() {
+        if (recentScreen != null) showKeypad() else super.onBackPressed()
     }
 
     private fun openContacts() {
