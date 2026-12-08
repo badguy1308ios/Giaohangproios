@@ -49,6 +49,7 @@ class DialerActivity : Activity() {
     private enum class DialerTab { KEYPAD, RECENTS, CONTACTS }
 
     private var contactsScreen: DialerContactsView? = null
+    private var showingContacts = false
     private lateinit var keypadScreen: View
     private var recentScreen: DialerRecentsView? = null
     private lateinit var number: EditText
@@ -80,6 +81,11 @@ class DialerActivity : Activity() {
     override fun onResume() {
         super.onResume()
         if (::defaultDialerButton.isInitialized) refreshDefaultDialerState()
+    }
+
+    override fun onDestroy() {
+        contactsScreen?.dispose()
+        super.onDestroy()
     }
 
     private fun buildDialerView(incomingPhone: String): View {
@@ -441,28 +447,33 @@ class DialerActivity : Activity() {
         }
         if (recentScreen != null) return
         val screen = DialerRecentsView(this, buildHeader("Gần đây"), buildBottomNav(DialerTab.RECENTS), PAGE, KEY, TEXT, MUTED, BORDER, BRAND)
-        contactsScreen = null
+        showingContacts = false
         recentScreen = screen
         setContentView(withSystemBars(screen))
         screen.load()
     }
 
-    private fun showContacts(focusPhone: String? = null, requestPermission: Boolean = true) {
+    private fun showContacts(focusPhone: String? = null) {
         recentScreen = null
-        val screen = DialerContactsView(this, buildBottomNav(DialerTab.CONTACTS), BRAND, focusPhone) {
-            showContacts(focusPhone)
-        }
-        contactsScreen = screen
+        showingContacts = true
+        val screen = contactsScreen ?: DialerContactsView(
+            this, buildBottomNav(DialerTab.CONTACTS), BRAND,
+            onContactsChanged = ::refreshCustomer
+        ) {
+            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.READ_CONTACTS), REQUEST_CONTACTS_TAB)
+        }.also { contactsScreen = it }
+        (screen.parent as? android.view.ViewGroup)?.removeView(screen)
         setContentView(withSystemBars(screen))
+        if (focusPhone != null) screen.focusPhone(focusPhone)
         if (ActivityCompat.checkSelfPermission(this, Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED) {
             screen.load()
-        } else if (requestPermission) {
+        } else {
             ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.READ_CONTACTS), REQUEST_CONTACTS_TAB)
         }
     }
 
     private fun showKeypad() {
-        contactsScreen = null
+        showingContacts = false
         recentScreen = null
         (keypadScreen.parent as? android.view.ViewGroup)?.removeView(keypadScreen)
         setContentView(withSystemBars(keypadScreen))
@@ -470,7 +481,7 @@ class DialerActivity : Activity() {
 
     @Deprecated("Back from recent calls returns to the keypad")
     override fun onBackPressed() {
-        if (recentScreen != null || contactsScreen != null) showKeypad() else super.onBackPressed()
+        if (recentScreen != null || showingContacts) showKeypad() else super.onBackPressed()
     }
 
     private fun openContacts() {

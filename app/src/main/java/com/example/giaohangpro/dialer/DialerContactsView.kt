@@ -3,9 +3,13 @@ package com.example.giaohangpro.dialer
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.database.ContentObserver
+import android.os.Handler
+import android.os.Looper
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.provider.ContactsContract
 import android.provider.ContactsContract.Contacts
 import android.provider.ContactsContract.CommonDataKinds.Phone
 import android.text.InputType
@@ -27,7 +31,7 @@ internal class DialerContactsView(
     private val activity: Activity,
     bottomNav: View,
     private val brand: Int,
-    private val focusPhone: String?,
+    private val onContactsChanged: () -> Unit,
     onRequestPermission: () -> Unit
 ) : LinearLayout(activity) {
     private data class Contact(val id: Long, val key: String, val name: String, val numbers: List<String>)
@@ -37,6 +41,22 @@ internal class DialerContactsView(
     private var contacts = emptyList<Contact>()
     private var rows = emptyList<Row>()
     private var focusedId: Long? = null
+    private var pendingFocus: String? = null
+    private var loaded = false
+    private var reading = false
+    private var dirty = false
+    private var observing = false
+    private var disposed = false
+    private val handler = Handler(Looper.getMainLooper())
+    private val refresh = Runnable { load() }
+    private val observer = object : ContentObserver(handler) {
+        override fun onChange(selfChange: Boolean) {
+            if (disposed) return
+            dirty = true
+            handler.removeCallbacks(refresh)
+            handler.postDelayed(refresh, 80L)
+        }
+    }
     private val list = ListView(activity)
     private val search = EditText(activity)
     private val empty = label("Cho phép đọc danh bạ", 15f, brand)
@@ -115,22 +135,57 @@ internal class DialerContactsView(
         requestFocus()
     }
 
+    fun focusPhone(phone: String) {
+        pendingFocus = DialerCustomerLookup.normalize(phone)
+        if (loaded) applyFocus()
+    }
+
+    private fun applyFocus() {
+        val number = pendingFocus ?: return
+        pendingFocus = null
+        focusedId = contacts.firstOrNull { number in it.numbers }?.id
+        if (search.text.isNotEmpty()) search.text.clear()
+        else render()
+        val index = rows.indexOfFirst { it.contact != null && it.contact.id == focusedId }
+        if (index >= 0) list.setSelection(index)
+    }
+
     fun load() {
-        empty.text = "Đang tải danh bạ…"
-        empty.isClickable = false
+        if (disposed || reading || (loaded && !dirty)) return
+        if (!observing) {
+            activity.contentResolver.registerContentObserver(ContactsContract.AUTHORITY_URI, true, observer)
+            observing = true
+        }
+        reading = true
+        dirty = false
+        if (!loaded) {
+            empty.text = "Đang tải danh bạ…"
+            empty.isClickable = false
+        }
         Thread {
-            val loaded = runCatching { readContacts() }
+            val result = runCatching { readContacts() }
             activity.runOnUiThread {
-                if (activity.isDestroyed || !isAttachedToWindow) return@runOnUiThread
-                contacts = loaded.getOrDefault(emptyList())
-                val number = focusPhone?.let(DialerCustomerLookup::normalize).orEmpty()
-                focusedId = contacts.firstOrNull { it.numbers.contains(number) }?.id
-                empty.text = if (loaded.isSuccess) "Không có liên hệ" else "Không đọc được danh bạ"
-                render()
-                val index = rows.indexOfFirst { it.contact != null && it.contact.id == focusedId }
-                if (index >= 0) list.setSelection(index)
+                if (disposed || activity.isDestroyed) return@runOnUiThread
+                reading = false
+                if (dirty) {
+                    handler.removeCallbacks(refresh)
+                    load()
+                    return@runOnUiThread
+                }
+                result.onSuccess { contacts = it }
+                loaded = result.isSuccess
+                if (contacts.none { it.id == focusedId }) focusedId = null
+                empty.text = if (loaded) "Không có liên hệ" else "Không đọc được danh bạ"
+                if (loaded && pendingFocus != null) applyFocus() else render()
+                if (loaded) onContactsChanged()
             }
         }.start()
+    }
+
+    fun dispose() {
+        disposed = true
+        handler.removeCallbacks(refresh)
+        if (observing) activity.contentResolver.unregisterContentObserver(observer)
     }
 
     private fun readContacts(): List<Contact> {
