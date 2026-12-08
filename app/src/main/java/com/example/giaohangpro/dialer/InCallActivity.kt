@@ -15,6 +15,7 @@ import android.view.Gravity
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.FrameLayout
 
 class InCallActivity : Activity() {
     private var call: Call? = null
@@ -33,7 +34,7 @@ class InCallActivity : Activity() {
 
     companion object {
         private val DARK = Color.rgb(28, 31, 36)
-        private val PANEL = Color.rgb(48, 52, 59)
+        private val PANEL = Color.rgb(76, 79, 83)
         private val GREEN = Color.rgb(28, 190, 92)
         private val RED = Color.rgb(237, 62, 55)
         private val MUTED = Color.rgb(196, 196, 196)
@@ -83,57 +84,37 @@ class InCallActivity : Activity() {
         if (GhpInCallService.currentCall == null) finish()
     }
 
-    private fun buildCallView(): LinearLayout {
+    private fun buildCallView(): android.view.View {
         val phone = call?.details?.handle?.schemeSpecificPart.orEmpty()
         val customer = DialerCustomerLookup.find(this, phone)
+        val root = CallLayout()
+        root.setBackgroundColor(DARK)
 
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(dp(24), dp(34), dp(24), dp(40))
-            setBackgroundColor(DARK)
-        }
-
-        root.addView(TextView(this).apply {
-            text = if (call?.state == Call.STATE_RINGING) "Cuộc gọi đến" else "Đang gọi..."
-            textSize = 15f
-            setTextColor(MUTED)
-            gravity = Gravity.CENTER
-        })
-
-        root.addView(TextView(this).apply {
-            text = phone.ifBlank { "Cuộc gọi" }
-            textSize = 31f
-            setTextColor(Color.WHITE)
-            gravity = Gravity.CENTER
-            setTypeface(typeface, Typeface.BOLD)
-            setPadding(0, dp(8), 0, dp(4))
-        })
-
-        if (customer != null) {
-            root.addView(TextView(this).apply {
-                text = customer.name.ifBlank { "Khách hàng GiaoHangPro" }
-                textSize = 20f
-                setTextColor(Color.WHITE)
+        fun label(value: String, color: Int, size: Int, bold: Boolean = false) =
+            TextView(this).apply {
+                text = value
                 gravity = Gravity.CENTER
-                setTypeface(typeface, Typeface.BOLD)
-            })
+                includeFontPadding = false
+                setTextColor(color)
+                setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, size * referenceScale())
+                if (bold) setTypeface(typeface, Typeface.BOLD)
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+            }
+
+        root.place(label(if (wasRinging) "Cuộc gọi đến" else "Đang gọi...", MUTED, 22), 246, 23, 470, 36)
+        root.place(label(phone.ifBlank { "Cuộc gọi" }, Color.WHITE, 46, true), 246, 58, 470, 65)
+        if (customer != null) {
+            root.place(label(customer.name.ifBlank { "Khách hàng GiaoHangPro" }, Color.WHITE, 30, true), 246, 124, 460, 40)
             if (customer.address.isNotBlank()) {
-                root.addView(TextView(this).apply {
-                    text = customer.address
-                    textSize = 14f
-                    setTextColor(MUTED)
-                    gravity = Gravity.CENTER
-                    setPadding(dp(12), dp(6), dp(12), dp(12))
-                    maxLines = 2
-                })
+                root.place(label(customer.address, MUTED, 23).apply { maxLines = 2 }, 246, 166, 460, 42)
             }
         }
 
         val photo = android.widget.FrameLayout(this).apply {
             background = circle(Color.rgb(69, 73, 80))
             clipToOutline = true
-            addView(phoneIcon(dp(64)), android.widget.FrameLayout.LayoutParams(dp(64), dp(64), Gravity.CENTER))
+            addView(phoneIcon(), android.widget.FrameLayout.LayoutParams(unit(104), unit(104), Gravity.CENTER))
             if (customer?.photoUri?.isNotBlank() == true) {
                 addView(ImageView(this@InCallActivity).apply {
                     scaleType = ImageView.ScaleType.CENTER_CROP
@@ -141,83 +122,86 @@ class InCallActivity : Activity() {
                 }, android.widget.FrameLayout.LayoutParams(-1, -1))
             }
         }
-        root.addView(photo, LinearLayout.LayoutParams(dp(138), dp(138)).apply {
-            topMargin = dp(18)
-            bottomMargin = dp(12)
-        })
+        root.place(photo, 246, 220, 178, 178)
 
-        val controls = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-        }
-
-        val row1 = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-        }
-        row1.addView(control("⌁", "Tắt tiếng") { }, weighted())
-        row1.addView(control("▦", "Bàn phím") { }, weighted())
-        row1.addView(control("◖", "Loa") { }, weighted())
-        controls.addView(row1, LinearLayout.LayoutParams(-1, dp(90)))
-
-        val row2 = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-        }
-        row2.addView(control("+", "Thêm cuộc gọi") { }, weighted())
-        row2.addView(control("Ⅱ", "Giữ cuộc gọi") {
-            if (call?.state == Call.STATE_HOLDING) call?.unhold() else call?.hold()
-        }, weighted())
-        row2.addView(control("▤", "Ghi chú") { }, weighted())
-        controls.addView(row2, LinearLayout.LayoutParams(-1, dp(90)))
-
-        root.addView(controls, LinearLayout.LayoutParams(-1, 0, 1f))
-
-        if (call?.state == Call.STATE_RINGING) {
-            val incoming = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER
+        fun control(x: Int, y: Int, icon: Int, title: String, action: () -> Unit) {
+            val tile = android.widget.FrameLayout(this).apply {
+                contentDescription = title
+                setOnClickListener { action() }
+                addView(android.widget.FrameLayout(this@InCallActivity).apply {
+                    background = circle(PANEL)
+                    addView(ImageView(this@InCallActivity).apply {
+                        setImageResource(icon)
+                        setColorFilter(Color.WHITE)
+                    }, android.widget.FrameLayout.LayoutParams(unit(40), unit(40), Gravity.CENTER))
+                }, android.widget.FrameLayout.LayoutParams(unit(80), unit(80), Gravity.TOP or Gravity.CENTER_HORIZONTAL))
+                addView(label(title, Color.WHITE, 18), android.widget.FrameLayout.LayoutParams(-1, unit(26), Gravity.TOP).apply {
+                    topMargin = unit(84)
+                })
             }
-            incoming.addView(bigCallButton(GREEN, "Trả lời") {
+            root.place(tile, x, y, 146, 110)
+        }
+        control(99, 421, com.example.giaohangpro.R.drawable.dialer_mic_off, "Tắt tiếng") { }
+        control(246, 421, com.example.giaohangpro.R.drawable.dialer_keypad, "Bàn phím") { }
+        control(393, 421, com.example.giaohangpro.R.drawable.dialer_speaker, "Loa") { }
+        control(99, 548, com.example.giaohangpro.R.drawable.dialer_add, "Thêm cuộc gọi") { }
+        control(246, 548, com.example.giaohangpro.R.drawable.dialer_hold, "Giữ cuộc gọi") {
+            if (call?.state == Call.STATE_HOLDING) call?.unhold() else call?.hold()
+        }
+        control(393, 548, com.example.giaohangpro.R.drawable.dialer_note, "Ghi chú") { }
+
+        if (wasRinging) {
+            root.place(bigCallButton(GREEN, "Trả lời") {
                 call?.answer(VideoProfile.STATE_AUDIO_ONLY)
-            }, LinearLayout.LayoutParams(0, dp(104), 1f))
-            incoming.addView(bigCallButton(RED, "Từ chối") {
+            }, 153, 688, 146, 125)
+            root.place(bigCallButton(RED, "Từ chối") {
                 call?.reject(false, null)
                 finish()
-            }, LinearLayout.LayoutParams(0, dp(104), 1f).apply {
-                marginStart = dp(38)
-            })
-            root.addView(incoming, LinearLayout.LayoutParams(-1, -2))
+            }, 339, 688, 146, 125)
         } else {
-            root.addView(bigCallButton(RED, "Kết thúc") {
+            root.place(bigCallButton(RED, "Kết thúc") {
                 call?.disconnect()
                 finish()
-            }, LinearLayout.LayoutParams(dp(104), dp(104)))
+            }, 246, 688, 146, 125)
         }
-
         return root
     }
 
-    private fun control(icon: String, label: String, action: () -> Unit): LinearLayout =
-        LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setOnClickListener { action() }
-            addView(TextView(this@InCallActivity).apply {
-                text = icon
-                textSize = 25f
-                gravity = Gravity.CENTER
-                setTextColor(Color.WHITE)
-                background = circle(PANEL)
-            }, LinearLayout.LayoutParams(dp(58), dp(58)))
-            addView(TextView(this@InCallActivity).apply {
-                text = label
-                textSize = 11f
-                gravity = Gravity.CENTER
-                setTextColor(Color.WHITE)
-                setPadding(0, dp(4), 0, 0)
-            })
+    // Coordinates are from the approved 492 × 856 content area, excluding system bars.
+    private inner class CallLayout : FrameLayout(this@InCallActivity) {
+        private val positions = mutableListOf<IntArray>()
+
+        fun place(view: android.view.View, centerX: Int, top: Int, width: Int, height: Int) {
+            positions.add(intArrayOf(centerX, top, width, height))
+            addView(view, LayoutParams(0, 0))
         }
+
+        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+            val width = android.view.View.MeasureSpec.getSize(widthMeasureSpec)
+            val height = android.view.View.MeasureSpec.getSize(heightMeasureSpec)
+            val sx = width / 492f
+            val sy = height / 856f
+            val scale = minOf(sx, sy)
+            for (i in positions.indices) {
+                val (x, y, w, h) = positions[i]
+                (getChildAt(i).layoutParams as LayoutParams).apply {
+                    this.width = (w * scale).toInt()
+                    this.height = (h * scale).toInt()
+                    leftMargin = (x * sx - this.width / 2f).toInt()
+                    topMargin = (y * sy).toInt()
+                }
+            }
+            super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+        }
+    }
+
+    private fun referenceScale(): Float {
+        val metrics = resources.displayMetrics
+        return minOf(metrics.widthPixels / 492f,
+            resources.configuration.screenHeightDp * metrics.density / 856f)
+    }
+
+    private fun unit(value: Int) = (value * referenceScale()).toInt()
 
     private fun bigCallButton(color: Int, label: String, action: () -> Unit): LinearLayout =
         LinearLayout(this).apply {
@@ -226,28 +210,24 @@ class InCallActivity : Activity() {
             setOnClickListener { action() }
             addView(android.widget.FrameLayout(this@InCallActivity).apply {
                 background = circle(color)
-                addView(phoneIcon(dp(36)).apply {
+                addView(phoneIcon().apply {
                     rotation = if (label == "Kết thúc" || label == "Từ chối") 135f else 0f
-                }, android.widget.FrameLayout.LayoutParams(dp(36), dp(36), Gravity.CENTER))
-            }, LinearLayout.LayoutParams(dp(74), dp(74)))
+                }, android.widget.FrameLayout.LayoutParams(unit(55), unit(55), Gravity.CENTER))
+            }, LinearLayout.LayoutParams(unit(90), unit(90)))
             addView(TextView(this@InCallActivity).apply {
                 text = label
-                textSize = 12f
+                setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, 19 * referenceScale())
                 gravity = Gravity.CENTER
                 setTextColor(Color.WHITE)
-                setPadding(0, dp(5), 0, 0)
+                setPadding(0, unit(5), 0, 0)
             })
         }
 
-    private fun phoneIcon(size: Int) = ImageView(this).apply {
+    private fun phoneIcon() = ImageView(this).apply {
         setImageResource(com.example.giaohangpro.R.drawable.dialer_phone)
         setColorFilter(Color.WHITE)
-        maxWidth = size
-        maxHeight = size
         scaleType = ImageView.ScaleType.FIT_CENTER
     }
-
-    private fun weighted() = LinearLayout.LayoutParams(0, -1, 1f)
 
     private fun circle(color: Int): GradientDrawable =
         GradientDrawable().apply {
@@ -257,7 +237,7 @@ class InCallActivity : Activity() {
 
     private fun withSystemBars(content: android.view.View): android.view.View =
         android.widget.FrameLayout(this).apply {
-            setBackgroundColor(Color.BLACK)
+            setBackgroundColor(DARK)
             addView(content, android.widget.FrameLayout.LayoutParams(-1, -1))
             ViewCompat.setOnApplyWindowInsetsListener(this) { _, insets ->
                 val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
@@ -268,10 +248,4 @@ class InCallActivity : Activity() {
             }
         }
 
-    private fun dp(value: Int): Int {
-        val metrics = resources.displayMetrics
-        val scale = minOf(1f, metrics.widthPixels / (382f * metrics.density),
-            resources.configuration.screenHeightDp / 720f)
-        return (value * metrics.density * scale).toInt()
-    }
 }
