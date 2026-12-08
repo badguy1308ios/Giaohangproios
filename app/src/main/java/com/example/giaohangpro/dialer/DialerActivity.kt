@@ -132,7 +132,7 @@ class DialerActivity : Activity() {
             setTextColor(MUTED)
             maxLines = 2
         }
-        customerCard.setOnClickListener {
+        customerName.setOnClickListener {
             val phone = number.text?.toString()?.trim().orEmpty()
             if (phone.isNotEmpty() && DialerCustomerLookup.find(this, phone) == null) {
                 showContacts(phone)
@@ -142,7 +142,7 @@ class DialerActivity : Activity() {
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
             }
         }
-        customerTextWrap.addView(customerName)
+        customerTextWrap.addView(customerName, LinearLayout.LayoutParams(-1, -2))
         customerTextWrap.addView(customerAddress)
         customerCard.addView(customerTextWrap, LinearLayout.LayoutParams(0, -2, 1f))
 
