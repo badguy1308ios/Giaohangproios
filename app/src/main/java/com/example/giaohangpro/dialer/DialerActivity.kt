@@ -379,13 +379,9 @@ class DialerActivity : Activity() {
         if (!::defaultDialerButton.isInitialized) return
         val telecom = getSystemService(TelecomManager::class.java)
         val isDefault = telecom.defaultDialerPackage == packageName
-        defaultDialerButton.text = if (isDefault) {
-            "✓ GiaoHangPro đang là ứng dụng gọi mặc định"
-        } else {
-            "Đặt GiaoHangPro làm ứng dụng gọi điện mặc định"
-        }
-        defaultDialerButton.setTextColor(if (isDefault) TEXT else BRAND)
-        defaultDialerButton.isEnabled = !isDefault
+        defaultDialerButton.visibility = if (isDefault) View.GONE else View.VISIBLE
+        defaultDialerButton.text = "Đặt GiaoHangPro làm ứng dụng gọi điện mặc định"
+        defaultDialerButton.setTextColor(BRAND)
     }
 
     private fun requestDialerRole() {
