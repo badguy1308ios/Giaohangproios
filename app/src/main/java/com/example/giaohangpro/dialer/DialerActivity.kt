@@ -2,6 +2,10 @@ package com.example.giaohangpro.dialer
 
 import android.Manifest
 import android.app.Activity
+import android.app.AlertDialog
+import android.provider.CallLog
+import java.text.DateFormat
+import java.util.Date
 import android.widget.ImageView
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -288,7 +292,7 @@ class DialerActivity : Activity() {
             background = rounded(PAGE, 0f, BORDER, dp(1))
         }
         nav.addView(navItem(R.drawable.dialer_keypad, "Bàn phím", true), LinearLayout.LayoutParams(0, dp(54), 1f))
-        nav.addView(navItem(R.drawable.dialer_recents, "Gần đây", false), LinearLayout.LayoutParams(0, dp(54), 1f))
+        nav.addView(navItem(R.drawable.dialer_recents, "Gần đây", false).apply { setOnClickListener { openRecents() } }, LinearLayout.LayoutParams(0, dp(54), 1f))
         return nav
     }
 
@@ -420,6 +424,51 @@ class DialerActivity : Activity() {
             .placeCall(Uri.parse("tel:" + Uri.encode(phone)), Bundle())
     }
 
+    private fun openRecents() {
+        if (ActivityCompat.checkSelfPermission(this, Manifest.permission.READ_CALL_LOG) != PackageManager.PERMISSION_GRANTED) {
+            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.READ_CALL_LOG), 4005)
+            return
+        }
+        Thread {
+            val entries = runCatching {
+                val items = mutableListOf<Pair<String, String>>()
+                val columns = arrayOf(CallLog.Calls.NUMBER, CallLog.Calls.CACHED_NAME, CallLog.Calls.DATE, CallLog.Calls.TYPE)
+                contentResolver.query(CallLog.Calls.CONTENT_URI, columns, null, null, CallLog.Calls.DEFAULT_SORT_ORDER)?.use { rows ->
+                    val dates = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
+                    while (items.size < 80 && rows.moveToNext()) {
+                        val phone = rows.getString(0).orEmpty()
+                        val name = rows.getString(1).orEmpty()
+                        val kind = when (rows.getInt(3)) {
+                            CallLog.Calls.INCOMING_TYPE -> "Gọi đến"
+                            CallLog.Calls.OUTGOING_TYPE -> "Gọi đi"
+                            CallLog.Calls.MISSED_TYPE -> "Gọi nhỡ"
+                            else -> "Cuộc gọi"
+                        }
+                        items.add(phone to "${name.ifBlank { phone.ifBlank { "Không rõ số" } }} · $kind\n${dates.format(Date(rows.getLong(2)))}")
+                    }
+                }
+                items
+            }
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                val calls = entries.getOrNull()
+                val dialog = AlertDialog.Builder(this).setTitle("Gần đây").setNegativeButton("Đóng", null)
+                if (calls.isNullOrEmpty()) {
+                    dialog.setMessage(if (calls == null) "Không đọc được lịch sử cuộc gọi" else "Chưa có cuộc gọi")
+                } else {
+                    dialog.setItems(calls.map { it.second }.toTypedArray()) { _, index ->
+                        val phone = calls[index].first
+                        if (phone.any(Char::isDigit)) {
+                            number.setText(phone)
+                            number.setSelection(number.text.length)
+                        }
+                    }
+                }
+                dialog.show()
+            }
+        }.start()
+    }
+
     private fun openContacts() {
         if (ActivityCompat.checkSelfPermission(this, Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
             openContactsAfterPermission = true
@@ -475,6 +524,7 @@ class DialerActivity : Activity() {
         val granted = grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED
 
         when (requestCode) {
+            4005 -> if (granted) openRecents()
             REQUEST_CALL_PHONE -> {
                 if (granted) {
                     pendingCallNumber?.let {

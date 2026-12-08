@@ -1,6 +1,13 @@
 package com.example.giaohangpro.dialer
 
 import android.app.Activity
+import android.app.AlertDialog
+import android.content.Intent
+import android.widget.Button
+import android.widget.EditText
+import android.widget.GridLayout
+import android.widget.Toast
+import android.view.MotionEvent
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowCompat
@@ -22,7 +29,9 @@ class InCallActivity : Activity() {
     private val callCallback = object : Call.Callback() {
         override fun onStateChanged(call: Call, state: Int) {
             if (call !== this@InCallActivity.call) return
-            if (state == Call.STATE_DISCONNECTED) finish()
+            if (state == Call.STATE_DISCONNECTED) {
+                if (GhpInCallService.currentCall === call) finish()
+            }
             else if (wasRinging != (state == Call.STATE_RINGING)) renderCall()
         }
 
@@ -141,14 +150,19 @@ class InCallActivity : Activity() {
             }
             root.place(tile, x, y, 146, 110)
         }
-        control(99, 421, com.example.giaohangpro.R.drawable.dialer_mic_off, "Tắt tiếng") { }
-        control(246, 421, com.example.giaohangpro.R.drawable.dialer_keypad, "Bàn phím") { }
-        control(393, 421, com.example.giaohangpro.R.drawable.dialer_speaker, "Loa") { }
-        control(99, 548, com.example.giaohangpro.R.drawable.dialer_add, "Thêm cuộc gọi") { }
+        control(99, 421, com.example.giaohangpro.R.drawable.dialer_mic_off, "Tắt tiếng") { GhpInCallService.toggleMute() }
+        control(246, 421, com.example.giaohangpro.R.drawable.dialer_keypad, "Bàn phím") { showDtmf() }
+        control(393, 421, com.example.giaohangpro.R.drawable.dialer_speaker, "Loa") { GhpInCallService.toggleSpeaker() }
+        control(99, 548, com.example.giaohangpro.R.drawable.dialer_add, "Thêm cuộc gọi") {
+            val active = call
+            if (active?.state == Call.STATE_ACTIVE || active?.state == Call.STATE_HOLDING) {
+                startActivity(Intent(this, DialerActivity::class.java))
+            }
+        }
         control(246, 548, com.example.giaohangpro.R.drawable.dialer_hold, "Giữ cuộc gọi") {
             if (call?.state == Call.STATE_HOLDING) call?.unhold() else call?.hold()
         }
-        control(393, 548, com.example.giaohangpro.R.drawable.dialer_note, "Ghi chú") { }
+        control(393, 548, com.example.giaohangpro.R.drawable.dialer_note, "Ghi chú") { showNote(phone) }
 
         if (wasRinging) {
             root.place(bigCallButton(GREEN, "Trả lời") {
@@ -165,6 +179,58 @@ class InCallActivity : Activity() {
             }, 246, 688, 146, 125)
         }
         return root
+    }
+
+    private fun showDtmf() {
+        val active = call?.takeIf { it.state == Call.STATE_ACTIVE } ?: run {
+            Toast.makeText(this, "Chờ cuộc gọi kết nối để dùng bàn phím", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val keys = GridLayout(this).apply {
+            columnCount = 3
+            for (digit in "123456789*0#") {
+                addView(Button(this@InCallActivity).apply {
+                    text = digit.toString()
+                    setOnClickListener {
+                        active.playDtmfTone(digit)
+                        postDelayed({ active.stopDtmfTone() }, 160)
+                    }
+                    setOnTouchListener { _, event ->
+                        when (event.actionMasked) {
+                            MotionEvent.ACTION_DOWN -> { active.playDtmfTone(digit); true }
+                            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { active.stopDtmfTone(); true }
+                            else -> false
+                        }
+                    }
+                }, GridLayout.LayoutParams().apply {
+                    width = 0
+                    columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
+                })
+            }
+        }
+        AlertDialog.Builder(this).setTitle("Bàn phím").setView(keys)
+            .setPositiveButton("Đóng", null)
+            .setOnDismissListener { active.stopDtmfTone() }
+            .show()
+    }
+
+    private fun showNote(phone: String) {
+        val key = DialerCustomerLookup.normalize(phone)
+        if (key.isBlank()) return
+        val prefs = getSharedPreferences("dialer_notes", MODE_PRIVATE)
+        val field = EditText(this).apply {
+            hint = "Nhập ghi chú cho số này"
+            setText(prefs.getString(key, ""))
+            setSelection(text.length)
+        }
+        AlertDialog.Builder(this).setTitle("Ghi chú").setView(field)
+            .setNegativeButton("Hủy", null)
+            .setPositiveButton("Lưu") { _, _ ->
+                val note = field.text.toString().trim()
+                prefs.edit().apply {
+                    if (note.isEmpty()) remove(key) else putString(key, note)
+                }.apply()
+            }.show()
     }
 
     // Coordinates are from the approved 492 × 856 content area, excluding system bars.
