@@ -199,6 +199,11 @@ class VtmanAccessibilityService : AccessibilityService() {
     fun isRunning(): Boolean = mode > 1
     fun isPaused(): Boolean = pausedMode > 1
     fun hasPartialAutoResult(): Boolean = mode == 0 && autoTarget > 0 && autoWaybills.isNotEmpty()
+    fun autoScanProgress(): String? =
+        if (autoTarget > 0 && (mode == 7 || pausedMode == 7 || hasPartialAutoResult()))
+            "$autoTarget/${autoWaybills.size}"
+        else null
+
     fun partialAutoCount(): Int = if (hasPartialAutoResult()) autoWaybills.size else 0
 
     fun retryPartialAutoExport() = safely {

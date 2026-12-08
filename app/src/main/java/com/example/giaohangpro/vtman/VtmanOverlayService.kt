@@ -112,12 +112,13 @@ class VtmanOverlayService : Service() {
         override fun run() {
             checkPendingStart()
             val s = VtmanQueueController.snapshot()
-            status.text = if (autoExportLocked) {
-                "Auto Export ${s.processed}/${s.total} • Lưu ${s.written} • Bỏ ${s.skipped}"
-            } else {
-                "Đã xử lý ${s.processed}/${s.total} · Lấy được ${s.written} · Bỏ qua ${s.skipped}\n${s.status}"
-            }
             val service = VtmanQueueController.service
+            val scanProgress = if (autoExportLocked) service?.autoScanProgress() else null
+            status.text = when {
+                scanProgress != null -> "Lấy MVĐ $scanProgress"
+                autoExportLocked -> "Auto Export ${s.processed}/${s.total} • Lưu ${s.written} • Bỏ ${s.skipped}"
+                else -> "Đã xử lý ${s.processed}/${s.total} · Lấy được ${s.written} · Bỏ qua ${s.skipped}\n${s.status}"
+            }
             val partialCount = service?.partialAutoCount() ?: 0
             if (::runPauseButton.isInitialized) {
                 runPauseButton.text = when {
