@@ -21,7 +21,8 @@ internal object AutoExportDialerBridge {
         context.getSystemService(TelecomManager::class.java)?.defaultDialerPackage == context.packageName
 
     fun consumeIfNeeded(activity: Activity, intent: Intent?, referrer: Uri?): Boolean {
-        if (!canCapture(activity) || intent?.action != Intent.ACTION_DIAL) return false
+        if (!canCapture(activity) || intent == null) return false
+        if (intent.action != Intent.ACTION_DIAL && intent.action != Intent.ACTION_VIEW) return false
         if (intent.data?.scheme != "tel") return false
         // The launch referrer is a compatibility signal, not authenticated caller identity.
         // When VTMan does not appear as the referrer, leave the regular dial pad alone.
