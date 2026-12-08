@@ -18,12 +18,17 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
-internal class DialerRecentsView(private val host: Activity, onKeypad: () -> Unit) : LinearLayout(host) {
-    private val orange = Color.rgb(201, 82, 25)
-    private val accent = Color.rgb(255, 145, 47)
-    private val page = Color.rgb(18, 18, 18)
-    private val gray = Color.rgb(190, 190, 190)
-    private val divider = Color.rgb(58, 58, 58)
+internal class DialerRecentsView(
+    private val host: Activity,
+    header: View,
+    navigation: View,
+    page: Int,
+    private val key: Int,
+    private val textColor: Int,
+    private val gray: Int,
+    private val divider: Int,
+    private val orange: Int
+) : LinearLayout(host) {
     private val time = SimpleDateFormat("HH:mm", Locale.ROOT)
     private val date = SimpleDateFormat("dd/MM/yyyy", Locale.ROOT)
     private val today = date.format(Date())
@@ -51,10 +56,7 @@ internal class DialerRecentsView(private val host: Activity, onKeypad: () -> Uni
     init {
         orientation = VERTICAL
         setBackgroundColor(page)
-        addView(label("Gần đây", 24f, Color.WHITE, true).apply {
-            setBackgroundColor(orange)
-            setPadding(dp(18), 0, 0, 0)
-        }, LayoutParams(-1, dp(58)))
+        addView(header)
         addView(LinearLayout(host).apply {
             orientation = HORIZONTAL
             setPadding(dp(7), dp(12), dp(7), dp(9))
@@ -76,15 +78,7 @@ internal class DialerRecentsView(private val host: Activity, onKeypad: () -> Uni
             }, FrameLayout.LayoutParams(-1, -1))
             addView(message, FrameLayout.LayoutParams(-1, -1))
         }, LayoutParams(-1, 0, 1f))
-        addView(View(host).apply { setBackgroundColor(divider) }, LayoutParams(-1, dp(1)))
-        addView(LinearLayout(host).apply {
-            setBackgroundColor(Color.rgb(32, 32, 32))
-            addView(nav("Bàn phím", R.drawable.dialer_keypad, gray).apply {
-                setOnClickListener { onKeypad() }
-            }, LayoutParams(0, -1, 1f))
-            addView(View(host).apply { setBackgroundColor(divider) }, LayoutParams(dp(1), -1))
-            addView(nav("Gần đây", R.drawable.dialer_recents, accent), LayoutParams(0, -1, 1f))
-        }, LayoutParams(-1, dp(64)))
+        addView(navigation)
         render()
     }
 
@@ -114,8 +108,9 @@ internal class DialerRecentsView(private val host: Activity, onKeypad: () -> Uni
         buttons.forEachIndexed { i, button ->
             val selected = i == filter.ordinal
             button.isSelected = selected
+            button.setTextColor(if (selected) Color.WHITE else textColor)
             button.background = GradientDrawable().apply {
-                setColor(if (selected) orange else Color.rgb(44, 44, 44))
+                setColor(if (selected) orange else key)
                 cornerRadius = dp(14).toFloat()
             }
         }
@@ -151,7 +146,7 @@ internal class DialerRecentsView(private val host: Activity, onKeypad: () -> Uni
             addView(image(drawable, color), LayoutParams(dp(29), dp(29)).apply { marginStart = dp(7); marginEnd = dp(16) })
             addView(LinearLayout(host).apply {
                 orientation = VERTICAL
-                addView(label(entry.name.ifBlank { entry.phone.ifBlank { "Không rõ số" } }, 17f, Color.WHITE, true))
+                addView(label(entry.name.ifBlank { entry.phone.ifBlank { "Không rõ số" } }, 17f, textColor, true))
                 addView(label(kind, 15f, color))
             }, LayoutParams(0, -2, 1f))
             addView(label(time.format(Date(entry.date)), 16f, gray), LayoutParams(-2, -2))
@@ -173,16 +168,10 @@ internal class DialerRecentsView(private val host: Activity, onKeypad: () -> Uni
     }
 
     private fun style(type: Int) = when (type) {
-        Calls.OUTGOING_TYPE -> Triple("Gọi đi", Color.rgb(52, 152, 249), R.drawable.dialer_call_out)
-        Calls.INCOMING_TYPE -> Triple("Gọi đến", Color.rgb(80, 209, 89), R.drawable.dialer_call_in)
-        Calls.MISSED_TYPE -> Triple("Gọi nhỡ", Color.rgb(255, 83, 79), R.drawable.dialer_call_missed)
+        Calls.OUTGOING_TYPE -> Triple("Gọi đi", Color.rgb(0, 90, 165), R.drawable.dialer_call_out)
+        Calls.INCOMING_TYPE -> Triple("Gọi đến", Color.rgb(20, 110, 46), R.drawable.dialer_call_in)
+        Calls.MISSED_TYPE -> Triple("Gọi nhỡ", Color.rgb(175, 38, 35), R.drawable.dialer_call_missed)
         else -> Triple("Cuộc gọi", gray, R.drawable.dialer_phone)
-    }
-    private fun nav(title: String, drawable: Int, color: Int) = LinearLayout(host).apply {
-        orientation = VERTICAL
-        gravity = Gravity.CENTER
-        addView(image(drawable, color), LayoutParams(dp(24), dp(24)))
-        addView(label(title, 14f, color, true))
     }
     private fun image(drawable: Int, color: Int) = ImageView(host).apply {
         setImageResource(drawable)

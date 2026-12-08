@@ -262,7 +262,7 @@ class DialerActivity : Activity() {
         return root
     }
 
-    private fun buildHeader(): View {
+    private fun buildHeader(caption: String = "◈  GiaoHangPro"): View {
         val bar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -271,7 +271,7 @@ class DialerActivity : Activity() {
         }
 
         val title = TextView(this).apply {
-            text = "◈  GiaoHangPro"
+            text = caption
             textSize = 21f
             setTextColor(Color.WHITE)
             setTypeface(typeface, Typeface.BOLD)
@@ -283,15 +283,15 @@ class DialerActivity : Activity() {
         return bar
     }
 
-    private fun buildBottomNav(): View {
+    private fun buildBottomNav(showingRecents: Boolean = false): View {
         val nav = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
             setPadding(dp(4), dp(5), dp(4), dp(6))
             background = rounded(PAGE, 0f, BORDER, dp(1))
         }
-        nav.addView(navItem(R.drawable.dialer_keypad, "Bàn phím", true), LinearLayout.LayoutParams(0, dp(54), 1f))
-        nav.addView(navItem(R.drawable.dialer_recents, "Gần đây", false).apply { setOnClickListener { openRecents() } }, LinearLayout.LayoutParams(0, dp(54), 1f))
+        nav.addView(navItem(R.drawable.dialer_keypad, "Bàn phím", !showingRecents).apply { if (showingRecents) setOnClickListener { showKeypad() } }, LinearLayout.LayoutParams(0, dp(54), 1f))
+        nav.addView(navItem(R.drawable.dialer_recents, "Gần đây", showingRecents).apply { if (!showingRecents) setOnClickListener { openRecents() } }, LinearLayout.LayoutParams(0, dp(54), 1f))
         return nav
     }
 
@@ -429,7 +429,7 @@ class DialerActivity : Activity() {
             return
         }
         if (recentScreen != null) return
-        val screen = DialerRecentsView(this, ::showKeypad)
+        val screen = DialerRecentsView(this, buildHeader("Gần đây"), buildBottomNav(showingRecents = true), PAGE, KEY, TEXT, MUTED, BORDER, BRAND)
         recentScreen = screen
         setContentView(withSystemBars(screen))
         screen.load()
