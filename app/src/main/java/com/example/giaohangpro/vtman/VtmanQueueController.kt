@@ -65,9 +65,16 @@ object VtmanQueueController {
         persistCheckpoint()
     }
 
-    @Synchronized fun prepareAutoExport(count: Int) {
+    @Synchronized fun loadCollectedWaybills(waybills: List<String>): Boolean {
+        val existingWaybills = existingOrders.toList()
+        load(waybills, preserveAutoLog = true)
+        return requestDataExport(existingWaybills)
+    }
+
+    @Synchronized fun prepareAutoExport(count: Int, existingWaybills: List<String> = emptyList()) {
         manualPending.clear()
         existingOrders.clear()
+        existingOrders.addAll(existingWaybills.map(VtmanOrderReconciliation::key))
         queue.clear(); completed.clear(); skipped.clear()
         index = 0; active = null; callPoint = null; error = ""
         pendingDataExport = false

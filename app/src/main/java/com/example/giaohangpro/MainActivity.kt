@@ -943,7 +943,7 @@ private fun AutoExportScreen(vm: MainViewModel, onBack: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text(
-                "Tách làm 2 bước: lấy MVĐ trước, sau đó mới Export dữ liệu đơn và SĐT. Sau bước 1 app tự lưu file CSV dự phòng vào Download; nếu bộ nhớ MVĐ bị mất, dùng nút Nạp MVĐ từ file CSV để tiếp tục bước 2 mà không phải quét lại.",
+                "Auto Export lấy MVĐ và lưu file CSV dự phòng vào Download, rồi tự lấy chi tiết đơn và SĐT. Nếu cần chạy lại từ file đã lưu, dùng Nạp MVĐ từ file CSV rồi bấm Export dữ liệu đơn.",
                 color = Navy,
                 fontSize = 13.sp
             )
@@ -969,7 +969,7 @@ private fun AutoExportScreen(vm: MainViewModel, onBack: () -> Unit) {
                                 )
                             )
                         else -> {
-                            com.example.giaohangpro.vtman.VtmanQueueController.prepareAutoExport(count)
+                            com.example.giaohangpro.vtman.VtmanQueueController.prepareAutoExport(count, vm.orders.map { it.code })
                             importedCount = 0
                             snapshot = com.example.giaohangpro.vtman.VtmanQueueController.snapshot()
                             context.startService(

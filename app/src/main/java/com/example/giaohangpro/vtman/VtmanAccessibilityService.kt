@@ -836,7 +836,7 @@ class VtmanAccessibilityService : AccessibilityService() {
             mode = 0
             return
         }
-        VtmanQueueController.load(codes, preserveAutoLog = true)
+        val readyToExport = VtmanQueueController.loadCollectedWaybills(codes)
         val backupFile = VtmanQueueController.saveWaybillBackupCsv(codes)
         VtmanQueueController.addAutoLog("✓ Đã lưu ${codes.size} MVĐ vào bộ nhớ")
         if (backupFile == null) {
@@ -846,7 +846,13 @@ class VtmanAccessibilityService : AccessibilityService() {
         autoWaybills.clear()
         autoLastSignature = ""
         autoStableTicks = 0
-        completeAutoRun("Đã lưu ${codes.size} MVĐ · bấm Export dữ liệu đơn để chạy bước 2")
+        mode = 0
+        if (!readyToExport) return
+        val root = rootInActiveWindow
+        val stillInVtman = root?.packageName?.toString() == pkg
+        root?.recycle()
+        if (stillInVtman) beginExport()
+        else VtmanQueueController.report("Đã lưu ${codes.size} MVĐ · mở Gạch phát offline rồi bấm Chạy")
     }
 
     private fun List<VtmanScreenText>.visibleWaybillCodes(): List<String> {
