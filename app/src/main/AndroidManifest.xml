@@ -19,10 +19,10 @@
         </provider>
         <activity android:name=".PortraitCaptureActivity" android:exported="false" android:screenOrientation="portrait" />
         <activity android:name=".ContinuousVtmanScanActivity" android:exported="false" android:screenOrientation="portrait" />
-        <activity android:name=".SplashActivity" android:exported="true" android:theme="@style/Theme.GiaoHangPro">
-            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
-        </activity>
         <activity android:name=".MainActivity" android:exported="false" />
+        <activity-alias android:name=".SplashActivity" android:targetActivity=".MainActivity" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
         <activity android:name=".dialer.InCallActivity" android:exported="false" android:excludeFromRecents="true" android:showOnLockScreen="true" android:turnScreenOn="true" />
         <activity android:name=".dialer.DialerActivity" android:exported="true">
             <intent-filter>
