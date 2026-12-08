@@ -23,6 +23,13 @@
 - Nút Giao lại phải giữ nguyên trạng thái VTMan: TT505 vẫn TT505, TT515 vẫn TT515, tuyệt đối không đổi thành TT500. Dùng dấu giao lại cục bộ riêng để điều khiển tuyến, STT và thao tác giao nhận.
 - Khi rà soát diff, kiểm tra riêng mọi dòng ghi trạng thái/dữ liệu; không được đưa thêm thay đổi nghiệp vụ ngoài phạm vi đã được yêu cầu.
 
+## Phác thảo giao diện đã được Hải chốt
+
+- Khi Hải yêu cầu phác thảo giao diện và đã chốt bản mẫu, phải triển khai giao diện giống 100% bản Hải chốt. Bản mẫu đó là chuẩn đối chiếu cho bố cục, vị trí, kích thước, màu sắc, chữ, biểu tượng và các thành phần hiển thị.
+- Không tự ý thêm, xóa, thay thế hoặc di chuyển bất kỳ thành phần nào, và không thay đổi tính năng hoặc hành vi ngoài yêu cầu.
+- Nếu sau khi Hải chốt phát sinh vấn đề quan trọng buộc phải khác bản mẫu hoặc đổi phạm vi, phải dừng code phần đó, nêu rõ lý do và phương án, rồi chờ Hải chốt lại mới tiếp tục.
+- Sau khi build, đối chiếu giao diện chạy thật với bản đã chốt. Nếu chưa xem được giao diện chạy thật, phải báo chưa xác nhận; không tuyên bố đã khớp 100%.
+
 ## Kiểm tra sau khi sửa
 
 - Đọc lại diff, loại bỏ thay đổi không cần thiết và kiểm tra các luồng đang hoạt động có liên quan.
