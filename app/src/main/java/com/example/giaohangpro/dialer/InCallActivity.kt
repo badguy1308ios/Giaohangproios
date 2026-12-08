@@ -14,7 +14,19 @@ import android.widget.LinearLayout
 import android.widget.TextView
 
 class InCallActivity : Activity() {
-    private val call get() = GhpInCallService.currentCall
+    private var call: Call? = null
+    private val callCallback = object : Call.Callback() {
+        override fun onStateChanged(call: Call, state: Int) {
+            if (call !== this@InCallActivity.call) return
+            if (state == Call.STATE_DISCONNECTED) finish()
+            else if (wasRinging != (state == Call.STATE_RINGING)) renderCall()
+        }
+
+        override fun onCallDestroyed(call: Call) {
+            if (call === this@InCallActivity.call) finish()
+        }
+    }
+    private var wasRinging = false
 
     companion object {
         private val DARK = Color.rgb(28, 31, 36)
@@ -28,12 +40,39 @@ class InCallActivity : Activity() {
         super.onCreate(savedInstanceState)
         window.statusBarColor = DARK
         window.navigationBarColor = DARK
+        observeCurrentCall()
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        observeCurrentCall()
+    }
+
+    private fun observeCurrentCall() {
+        call?.unregisterCallback(callCallback)
+        call = GhpInCallService.currentCall
+        val current = call
+        if (current == null || current.state == Call.STATE_DISCONNECTED) {
+            finish()
+            return
+        }
+        current.registerCallback(callCallback)
+        renderCall()
+    }
+
+    private fun renderCall() {
+        wasRinging = call?.state == Call.STATE_RINGING
         setContentView(buildCallView())
+    }
+
+    override fun onDestroy() {
+        call?.unregisterCallback(callCallback)
+        super.onDestroy()
     }
 
     override fun onResume() {
         super.onResume()
-        if (call == null) finish()
+        if (GhpInCallService.currentCall == null) finish()
     }
 
     private fun buildCallView(): LinearLayout {
@@ -141,7 +180,6 @@ class InCallActivity : Activity() {
             }
             incoming.addView(bigCallButton("☎", GREEN, "Trả lời") {
                 call?.answer(VideoProfile.STATE_AUDIO_ONLY)
-                recreate()
             }, LinearLayout.LayoutParams(0, dp(104), 1f))
             incoming.addView(bigCallButton("☎", RED, "Từ chối") {
                 call?.reject(false, null)
