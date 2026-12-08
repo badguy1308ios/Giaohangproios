@@ -37,7 +37,7 @@ class DialerCustomerActivity : ComponentActivity() {
                         onBack = { editing = false },
                         onSave = { edited, original ->
                             if (original != null && vm.updateCustomer(edited, original)) editing = false
-                            else android.widget.Toast.makeText(this, "Khách đã thay đổi. Hãy mở lại để sửa.", android.widget.Toast.LENGTH_LONG).show()
+                            else android.widget.Toast.makeText(this@DialerCustomerActivity, "Khách đã thay đổi. Hãy mở lại để sửa.", android.widget.Toast.LENGTH_LONG).show()
                         }
                     ) else CustomerDetailScreen(
                         customer,
