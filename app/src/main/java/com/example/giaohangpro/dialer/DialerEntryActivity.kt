@@ -12,7 +12,9 @@ class DialerEntryActivity : Activity() {
             if (isTaskRoot) finishAndRemoveTask() else finish()
             return
         }
-        startActivity(Intent(this, DialerActivity::class.java).setData(intent?.data))
+        startActivity(Intent(this, DialerActivity::class.java)
+            .setData(intent?.data)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
         finish()
     }
 }
