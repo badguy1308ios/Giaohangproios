@@ -68,8 +68,26 @@ internal val CardWhite = Color.White
 internal val MoneyGreen = Color(0xFF168A45)
 
 class MainActivity : ComponentActivity() {
+    companion object {
+        internal const val EXTRA_FOCUS_ORDER_PHONE = "com.example.giaohangpro.FOCUS_ORDER_PHONE"
+    }
+
+    private var orderFocusRequest by mutableStateOf<android.content.Intent?>(null)
+
+    private fun receiveOrderFocus(intent: android.content.Intent?) {
+        if (intent == null || intent.getStringExtra(EXTRA_FOCUS_ORDER_PHONE).isNullOrBlank()) return
+        orderFocusRequest = android.content.Intent(intent)
+        intent.removeExtra(EXTRA_FOCUS_ORDER_PHONE)
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        receiveOrderFocus(intent)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        receiveOrderFocus(intent)
         setContent {
             GiaoHangProTheme {
                 Box(
@@ -77,7 +95,7 @@ class MainActivity : ComponentActivity() {
                         .fillMaxSize()
                         .windowInsetsPadding(WindowInsets.safeDrawing)
                 ) {
-                    GiaoHangApp()
+                    GiaoHangApp(orderFocusRequest = orderFocusRequest, onOrderFocusHandled = { orderFocusRequest = null })
                 }
             }
         }
@@ -210,7 +228,11 @@ enum class Tab { MAP, ORDERS, CUSTOMERS } // Ba tab chính của ứng dụng.
 enum class AppScreen { MAIN, CUSTOMER_DETAIL, CUSTOMER_FORM, SETTINGS, MONEY_LEDGER, VTMAN_EXPORT, AUTO_EXPORT, CUSTOMER_BACKUP, STREET_NAME_MANAGEMENT }
 
 @Composable
-fun GiaoHangApp(vm: MainViewModel = viewModel()) {
+fun GiaoHangApp(
+    vm: MainViewModel = viewModel(),
+    orderFocusRequest: android.content.Intent? = null,
+    onOrderFocusHandled: () -> Unit = {}
+) {
     var tab by remember { mutableStateOf(Tab.MAP) }
     var screen by remember { mutableStateOf(AppScreen.MAIN) }
     var selectedCustomerId by remember { mutableStateOf<Long?>(null) }
@@ -221,6 +243,28 @@ fun GiaoHangApp(vm: MainViewModel = viewModel()) {
     val selectedCustomer = selectedCustomerId?.let(vm::findCustomer)
     val context = LocalContext.current
     var lastBackPressAt by remember { mutableLongStateOf(0L) }
+
+    LaunchedEffect(orderFocusRequest) {
+        val phone = orderFocusRequest?.getStringExtra(MainActivity.EXTRA_FOCUS_ORDER_PHONE)
+            ?: return@LaunchedEffect
+        val normalized = CustomerPhoneLookup.normalize(phone)
+        val customerId = vm.findCustomerByPhone(phone)?.id
+        val groups = buildDeliveryGroups(vm.orders, vm.customers, splitByDeliveryState = false)
+        val group = groups.firstOrNull { g ->
+            normalized.isNotEmpty() && g.orders.any { CustomerPhoneLookup.normalize(it.phone) == normalized }
+        } ?: groups.firstOrNull { customerId != null && it.customer?.id == customerId }
+        val orderCode = group?.orders?.firstOrNull()?.code
+        screen = AppScreen.MAIN
+        tab = Tab.ORDERS
+        if (orderCode != null) {
+            vm.selectOrderFilter(OrderFilter.ALL)
+            returnOrderCustomerId = group?.customer?.id
+            returnOrderCode = orderCode
+        } else {
+            Toast.makeText(context, "Không tìm thấy đơn của số này", Toast.LENGTH_SHORT).show()
+        }
+        onOrderFocusHandled()
+    }
 
     androidx.activity.compose.BackHandler(enabled = true) {
         when (screen) {

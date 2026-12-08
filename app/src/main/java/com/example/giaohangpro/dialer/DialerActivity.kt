@@ -122,6 +122,14 @@ class DialerActivity : Activity() {
             setTextColor(MUTED)
             maxLines = 2
         }
+        customerName.setOnClickListener {
+            val phone = number.text?.toString()?.trim().orEmpty()
+            if (phone.isNotEmpty()) {
+                startActivity(Intent(this, com.example.giaohangpro.MainActivity::class.java)
+                    .putExtra(com.example.giaohangpro.MainActivity.EXTRA_FOCUS_ORDER_PHONE, phone)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+            }
+        }
         customerTextWrap.addView(customerName)
         customerTextWrap.addView(customerAddress)
         customerCard.addView(customerTextWrap, LinearLayout.LayoutParams(0, -2, 1f))

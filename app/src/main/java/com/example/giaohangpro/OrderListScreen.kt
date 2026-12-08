@@ -118,8 +118,9 @@ fun OrderListScreen(
          .onFailure { Toast.makeText(context, "Không xuất được danh sách", Toast.LENGTH_LONG).show() }
     }
 
-    LaunchedEffect(focusOrderCode, visibleGroups) {
+    LaunchedEffect(focusOrderCode, focusCustomerId, q, mapCustomerFilterId, visibleGroups) {
         val code = focusOrderCode ?: return@LaunchedEffect
+        if (q != code || mapCustomerFilterId != focusCustomerId) return@LaunchedEffect
         val i = visibleGroups.indexOfFirst { g -> g.orders.any { it.code == code } }
         if (i >= 0) listState.scrollToItem(i)
         onFocusConsumed()
