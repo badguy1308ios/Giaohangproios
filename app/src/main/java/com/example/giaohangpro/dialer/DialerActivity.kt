@@ -31,6 +31,7 @@ class DialerActivity : Activity() {
         private const val REQUEST_CALL_PHONE = 4002
         private const val REQUEST_CONTACTS = 4003
         private const val REQUEST_PICK_CONTACT = 4004
+        private const val REQUEST_CONTACTS_TAB = 4006
 
         private val BRAND = Color.rgb(201, 82, 25)
         private val BRAND_DARK = Color.rgb(167, 61, 14)
@@ -45,6 +46,9 @@ class DialerActivity : Activity() {
         private val BORDER = Color.rgb(175, 169, 161)
     }
 
+    private enum class DialerTab { KEYPAD, RECENTS, CONTACTS }
+
+    private var contactsScreen: DialerContactsView? = null
     private lateinit var keypadScreen: View
     private var recentScreen: DialerRecentsView? = null
     private lateinit var number: EditText
@@ -124,7 +128,9 @@ class DialerActivity : Activity() {
         }
         customerName.setOnClickListener {
             val phone = number.text?.toString()?.trim().orEmpty()
-            if (phone.isNotEmpty()) {
+            if (phone.isNotEmpty() && DialerCustomerLookup.find(this, phone) == null) {
+                showContacts(phone)
+            } else if (phone.isNotEmpty()) {
                 startActivity(Intent(this, com.example.giaohangpro.MainActivity::class.java)
                     .putExtra(com.example.giaohangpro.MainActivity.EXTRA_FOCUS_ORDER_PHONE, phone)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
@@ -286,15 +292,21 @@ class DialerActivity : Activity() {
         return bar
     }
 
-    private fun buildBottomNav(showingRecents: Boolean = false): View {
+    private fun buildBottomNav(tab: DialerTab = DialerTab.KEYPAD): View {
         val nav = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
             setPadding(dp(4), dp(5), dp(4), dp(6))
-            background = rounded(PAGE, 0f, BORDER, dp(1))
+            background = rounded(if (tab == DialerTab.CONTACTS) Color.WHITE else PAGE, 0f, BORDER, dp(1))
         }
-        nav.addView(navItem(R.drawable.dialer_keypad, "Bàn phím", !showingRecents).apply { if (showingRecents) setOnClickListener { showKeypad() } }, LinearLayout.LayoutParams(0, dp(54), 1f))
-        nav.addView(navItem(R.drawable.dialer_recents, "Gần đây", showingRecents).apply { if (!showingRecents) setOnClickListener { openRecents() } }, LinearLayout.LayoutParams(0, dp(54), 1f))
+        fun add(icon: Int, label: String, item: DialerTab, action: () -> Unit) {
+            nav.addView(navItem(icon, label, tab == item).apply {
+                if (tab != item) setOnClickListener { action() }
+            }, LinearLayout.LayoutParams(0, dp(54), 1f))
+        }
+        add(R.drawable.dialer_keypad, "Bàn phím", DialerTab.KEYPAD, ::showKeypad)
+        add(R.drawable.dialer_recents, "Gần đây", DialerTab.RECENTS, ::openRecents)
+        add(R.drawable.dialer_person, "Danh bạ", DialerTab.CONTACTS) { showContacts() }
         return nav
     }
 
@@ -428,13 +440,29 @@ class DialerActivity : Activity() {
             return
         }
         if (recentScreen != null) return
-        val screen = DialerRecentsView(this, buildHeader("Gần đây"), buildBottomNav(showingRecents = true), PAGE, KEY, TEXT, MUTED, BORDER, BRAND)
+        val screen = DialerRecentsView(this, buildHeader("Gần đây"), buildBottomNav(DialerTab.RECENTS), PAGE, KEY, TEXT, MUTED, BORDER, BRAND)
+        contactsScreen = null
         recentScreen = screen
         setContentView(withSystemBars(screen))
         screen.load()
     }
 
+    private fun showContacts(focusPhone: String? = null, requestPermission: Boolean = true) {
+        recentScreen = null
+        val screen = DialerContactsView(this, buildBottomNav(DialerTab.CONTACTS), BRAND, focusPhone) {
+            showContacts(focusPhone)
+        }
+        contactsScreen = screen
+        setContentView(withSystemBars(screen))
+        if (ActivityCompat.checkSelfPermission(this, Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED) {
+            screen.load()
+        } else if (requestPermission) {
+            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.READ_CONTACTS), REQUEST_CONTACTS_TAB)
+        }
+    }
+
     private fun showKeypad() {
+        contactsScreen = null
         recentScreen = null
         (keypadScreen.parent as? android.view.ViewGroup)?.removeView(keypadScreen)
         setContentView(withSystemBars(keypadScreen))
@@ -442,7 +470,7 @@ class DialerActivity : Activity() {
 
     @Deprecated("Back from recent calls returns to the keypad")
     override fun onBackPressed() {
-        if (recentScreen != null) showKeypad() else super.onBackPressed()
+        if (recentScreen != null || contactsScreen != null) showKeypad() else super.onBackPressed()
     }
 
     private fun openContacts() {
@@ -501,6 +529,7 @@ class DialerActivity : Activity() {
 
         when (requestCode) {
             4005 -> if (granted) openRecents()
+            REQUEST_CONTACTS_TAB -> if (granted) contactsScreen?.load()
             REQUEST_CALL_PHONE -> {
                 if (granted) {
                     pendingCallNumber?.let {
