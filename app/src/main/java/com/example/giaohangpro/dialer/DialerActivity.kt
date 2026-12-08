@@ -2,6 +2,10 @@ package com.example.giaohangpro.dialer
 
 import android.Manifest
 import android.app.Activity
+import android.widget.ImageView
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowCompat
 import android.app.role.RoleManager
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -17,7 +21,6 @@ import android.view.Gravity
 import android.view.View
 import android.widget.EditText
 import android.widget.LinearLayout
-import android.widget.Space
 import android.widget.TextView
 import androidx.core.app.ActivityCompat
 
@@ -47,8 +50,13 @@ class DialerActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = false
+            isAppearanceLightNavigationBars = false
+        }
         window.statusBarColor = BRAND_DARK
-        window.navigationBarColor = Color.WHITE
+        window.navigationBarColor = Color.BLACK
 
         val incomingPhone = intent?.data?.schemeSpecificPart.orEmpty()
         if (incomingPhone.isNotBlank() && AutoExportDialerBridge.consumeIfNeeded(this, incomingPhone)) {
@@ -56,7 +64,7 @@ class DialerActivity : Activity() {
             return
         }
 
-        setContentView(buildDialerView(incomingPhone))
+        setContentView(withSystemBars(buildDialerView(incomingPhone)))
         maybeRequestDefaultDialerOnFirstOpen()
         refreshDefaultDialerState()
         refreshCustomer()
@@ -78,7 +86,7 @@ class DialerActivity : Activity() {
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(dp(18), dp(14), dp(18), dp(10))
+            setPadding(dp(16), dp(16), dp(16), dp(8))
         }
         root.addView(content, LinearLayout.LayoutParams(-1, 0, 1f))
 
@@ -144,7 +152,6 @@ class DialerActivity : Activity() {
         }
         content.addView(number, LinearLayout.LayoutParams(-1, dp(64)))
 
-        customerAddress.addTextChangedListener(SimpleTextWatcher())
         number.addTextChangedListener(object : android.text.TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = refreshCustomer()
@@ -170,10 +177,13 @@ class DialerActivity : Activity() {
                 val key = TextView(this).apply {
                     gravity = Gravity.CENTER
                     text = if (letters.isBlank()) digit else "$digit\n$letters"
-                    textSize = if (letters.isBlank()) 27f else 24f
+                    textSize = 23f
+                    if (letters.isNotBlank()) text = android.text.SpannableString("$digit\n$letters").apply {
+                        setSpan(android.text.style.RelativeSizeSpan(0.62f), 2, length, 0)
+                    }
                     setTextColor(TEXT)
                     setLineSpacing(-dp(2).toFloat(), 0.94f)
-                    background = rounded(Color.rgb(246, 246, 246), dp(24).toFloat())
+                    background = rounded(Color.rgb(225, 225, 225), dp(12).toFloat())
                     setOnClickListener { appendDigit(digit) }
                     setOnLongClickListener {
                         if (digit == "0") {
@@ -182,13 +192,13 @@ class DialerActivity : Activity() {
                         } else false
                     }
                 }
-                rowView.addView(key, LinearLayout.LayoutParams(0, dp(72), 1f).apply {
+                rowView.addView(key, LinearLayout.LayoutParams(0, dp(58), 1f).apply {
                     if (index > 0) marginStart = dp(12)
                 })
             }
-            keypadWrap.addView(rowView, LinearLayout.LayoutParams(-1, dp(80)))
+            keypadWrap.addView(rowView, LinearLayout.LayoutParams(-1, dp(63)))
         }
-        content.addView(keypadWrap, LinearLayout.LayoutParams(-1, 0, 1f))
+        content.addView(keypadWrap, LinearLayout.LayoutParams(-1, -2))
 
         val actions = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -197,17 +207,18 @@ class DialerActivity : Activity() {
         }
 
         val addContact = actionTile("♙", "Thêm liên hệ") { openContacts() }
-        actions.addView(addContact, LinearLayout.LayoutParams(0, dp(78), 1f))
+        actions.addView(addContact, LinearLayout.LayoutParams(0, dp(68), 1f))
 
-        val callButton = TextView(this).apply {
-            text = "☎"
-            textSize = 34f
-            gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
+        val callButton = ImageView(this).apply {
+            setImageResource(com.example.giaohangpro.R.drawable.dialer_phone)
+            setColorFilter(Color.WHITE)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            setPadding(dp(18), dp(18), dp(18), dp(18))
+            contentDescription = "Gọi"
             background = rounded(GREEN, dp(38).toFloat())
             setOnClickListener { placeCall() }
         }
-        actions.addView(callButton, LinearLayout.LayoutParams(dp(78), dp(78)).apply {
+        actions.addView(callButton, LinearLayout.LayoutParams(dp(68), dp(68)).apply {
             marginStart = dp(18)
             marginEnd = dp(18)
         })
@@ -221,7 +232,7 @@ class DialerActivity : Activity() {
                 true
             }
         }
-        actions.addView(delete, LinearLayout.LayoutParams(0, dp(78), 1f))
+        actions.addView(delete, LinearLayout.LayoutParams(0, dp(68), 1f))
         content.addView(actions, LinearLayout.LayoutParams(-1, -2))
 
         defaultDialerButton = TextView(this).apply {
@@ -229,7 +240,7 @@ class DialerActivity : Activity() {
             textSize = 13f
             setTextColor(MUTED)
             setPadding(dp(12), dp(9), dp(12), dp(9))
-            background = rounded(Color.rgb(250, 250, 250), dp(12).toFloat())
+            background = rounded(Color.rgb(230, 230, 230), dp(12).toFloat())
             setOnClickListener { requestDialerRole() }
         }
         content.addView(defaultDialerButton, LinearLayout.LayoutParams(-1, -2).apply {
@@ -275,10 +286,10 @@ class DialerActivity : Activity() {
             setPadding(dp(4), dp(5), dp(4), dp(6))
             background = rounded(Color.WHITE, 0f, BORDER, dp(1))
         }
-        nav.addView(navItem("▦", "Bàn phím", true), LinearLayout.LayoutParams(0, dp(62), 1f))
-        nav.addView(navItem("◷", "Gần đây", false), LinearLayout.LayoutParams(0, dp(62), 1f))
-        nav.addView(navItem("♟", "Khách hàng", false), LinearLayout.LayoutParams(0, dp(62), 1f))
-        nav.addView(navItem("⚙", "Cài đặt", false), LinearLayout.LayoutParams(0, dp(62), 1f))
+        nav.addView(navItem("▦", "Bàn phím", true), LinearLayout.LayoutParams(0, dp(54), 1f))
+        nav.addView(navItem("◷", "Gần đây", false), LinearLayout.LayoutParams(0, dp(54), 1f))
+        nav.addView(navItem("♟", "Khách hàng", false), LinearLayout.LayoutParams(0, dp(54), 1f))
+        nav.addView(navItem("⚙", "Cài đặt", false), LinearLayout.LayoutParams(0, dp(54), 1f))
         return nav
     }
 
@@ -499,12 +510,24 @@ class DialerActivity : Activity() {
             if (stroke != null && strokeWidth > 0) setStroke(strokeWidth, stroke)
         }
 
-    private fun dp(value: Int): Int =
-        (value * resources.displayMetrics.density).toInt()
+    private fun withSystemBars(content: android.view.View): android.view.View =
+        android.widget.FrameLayout(this).apply {
+            setBackgroundColor(Color.BLACK)
+            addView(content, android.widget.FrameLayout.LayoutParams(-1, -1))
+            ViewCompat.setOnApplyWindowInsetsListener(this) { _, insets ->
+                val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+                content.layoutParams = (content.layoutParams as android.widget.FrameLayout.LayoutParams).apply {
+                    setMargins(bars.left, bars.top, bars.right, bars.bottom)
+                }
+                insets
+            }
+        }
 
-    private class SimpleTextWatcher : android.text.TextWatcher {
-        override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
-        override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
-        override fun afterTextChanged(s: android.text.Editable?) = Unit
+    private fun dp(value: Int): Int {
+        val metrics = resources.displayMetrics
+        val scale = minOf(1f, metrics.widthPixels / (382f * metrics.density),
+            resources.configuration.screenHeightDp / 720f)
+        return (value * metrics.density * scale).toInt()
     }
+
 }
