@@ -132,7 +132,7 @@ class DialerActivity : Activity() {
             setTextColor(MUTED)
             maxLines = 2
         }
-        customerName.setOnClickListener {
+        customerCard.setOnClickListener {
             val phone = number.text?.toString()?.trim().orEmpty()
             if (phone.isNotEmpty() && DialerCustomerLookup.find(this, phone) == null) {
                 showContacts(phone)
