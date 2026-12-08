@@ -69,25 +69,25 @@ internal val MoneyGreen = Color(0xFF168A45)
 
 class MainActivity : ComponentActivity() {
     companion object {
-        internal const val EXTRA_FOCUS_ORDER_PHONE = "com.example.giaohangpro.FOCUS_ORDER_PHONE"
+        internal const val EXTRA_FOCUS_CUSTOMER_PHONE = "com.example.giaohangpro.FOCUS_CUSTOMER_PHONE"
     }
 
-    private var orderFocusRequest by mutableStateOf<android.content.Intent?>(null)
+    private var customerFocusRequest by mutableStateOf<android.content.Intent?>(null)
 
-    private fun receiveOrderFocus(intent: android.content.Intent?) {
-        if (intent == null || intent.getStringExtra(EXTRA_FOCUS_ORDER_PHONE).isNullOrBlank()) return
-        orderFocusRequest = android.content.Intent(intent)
-        intent.removeExtra(EXTRA_FOCUS_ORDER_PHONE)
+    private fun receiveCustomerFocus(intent: android.content.Intent?) {
+        if (intent == null || intent.getStringExtra(EXTRA_FOCUS_CUSTOMER_PHONE).isNullOrBlank()) return
+        customerFocusRequest = android.content.Intent(intent)
+        intent.removeExtra(EXTRA_FOCUS_CUSTOMER_PHONE)
     }
 
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
-        receiveOrderFocus(intent)
+        receiveCustomerFocus(intent)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        receiveOrderFocus(intent)
+        receiveCustomerFocus(intent)
         setContent {
             GiaoHangProTheme {
                 Box(
@@ -95,7 +95,7 @@ class MainActivity : ComponentActivity() {
                         .fillMaxSize()
                         .windowInsetsPadding(WindowInsets.safeDrawing)
                 ) {
-                    GiaoHangApp(orderFocusRequest = orderFocusRequest, onOrderFocusHandled = { orderFocusRequest = null })
+                    GiaoHangApp(customerFocusRequest = customerFocusRequest, onCustomerFocusHandled = { customerFocusRequest = null })
                 }
             }
         }
@@ -230,8 +230,8 @@ enum class AppScreen { MAIN, CUSTOMER_DETAIL, CUSTOMER_FORM, SETTINGS, MONEY_LED
 @Composable
 fun GiaoHangApp(
     vm: MainViewModel = viewModel(),
-    orderFocusRequest: android.content.Intent? = null,
-    onOrderFocusHandled: () -> Unit = {}
+    customerFocusRequest: android.content.Intent? = null,
+    onCustomerFocusHandled: () -> Unit = {}
 ) {
     var tab by remember { mutableStateOf(Tab.MAP) }
     var screen by remember { mutableStateOf(AppScreen.MAIN) }
@@ -244,26 +244,20 @@ fun GiaoHangApp(
     val context = LocalContext.current
     var lastBackPressAt by remember { mutableLongStateOf(0L) }
 
-    LaunchedEffect(orderFocusRequest) {
-        val phone = orderFocusRequest?.getStringExtra(MainActivity.EXTRA_FOCUS_ORDER_PHONE)
+    LaunchedEffect(customerFocusRequest) {
+        val phone = customerFocusRequest?.getStringExtra(MainActivity.EXTRA_FOCUS_CUSTOMER_PHONE)
             ?: return@LaunchedEffect
-        val normalized = CustomerPhoneLookup.normalize(phone)
-        val customerId = vm.findCustomerByPhone(phone)?.id
-        val groups = buildDeliveryGroups(vm.orders, vm.customers, splitByDeliveryState = false)
-        val group = groups.firstOrNull { g ->
-            normalized.isNotEmpty() && g.orders.any { CustomerPhoneLookup.normalize(it.phone) == normalized }
-        } ?: groups.firstOrNull { customerId != null && it.customer?.id == customerId }
-        val orderCode = group?.orders?.firstOrNull()?.code
-        screen = AppScreen.MAIN
-        tab = Tab.ORDERS
-        if (orderCode != null) {
-            vm.selectOrderFilter(OrderFilter.ALL)
-            returnOrderCustomerId = group?.customer?.id
-            returnOrderCode = orderCode
+        val customer = vm.findCustomerByPhone(phone)
+        if (customer != null) {
+            returnOrderCode = null
+            returnOrderCustomerId = null
+            selectedCustomerId = customer.id
+            tab = Tab.CUSTOMERS
+            screen = AppScreen.CUSTOMER_DETAIL
         } else {
-            Toast.makeText(context, "Không tìm thấy đơn của số này", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, "Không tìm thấy khách hàng của số này", Toast.LENGTH_SHORT).show()
         }
-        onOrderFocusHandled()
+        onCustomerFocusHandled()
     }
 
     androidx.activity.compose.BackHandler(enabled = true) {
