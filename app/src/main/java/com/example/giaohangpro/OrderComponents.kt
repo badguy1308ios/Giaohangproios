@@ -55,7 +55,12 @@ internal fun DeliveryGroupCard(
     }
     fun openCall() {
         if (phone.isNotBlank()) runCatching {
-            context.startActivity(android.content.Intent(android.content.Intent.ACTION_DIAL, android.net.Uri.parse("tel:$phone")))
+            context.startActivity(android.content.Intent(android.content.Intent.ACTION_DIAL, android.net.Uri.parse("tel:$phone")).apply {
+                if (context.getSystemService(android.telecom.TelecomManager::class.java)?.defaultDialerPackage == context.packageName) {
+                    setPackage(context.packageName)
+                    putExtra(MainActivity.EXTRA_RETURN_ORDER_CODE, primary.code)
+                }
+            })
         }
     }
 

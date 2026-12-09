@@ -3,6 +3,7 @@ package com.example.giaohangpro.dialer
 import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
+import com.example.giaohangpro.MainActivity
 
 /** Keep incoming tel: requests out of the delivery app's task. */
 class DialerEntryActivity : Activity() {
@@ -14,6 +15,7 @@ class DialerEntryActivity : Activity() {
         }
         startActivity(Intent(this, DialerActivity::class.java)
             .setData(intent?.data)
+            .putExtra(MainActivity.EXTRA_RETURN_ORDER_CODE, intent?.getStringExtra(MainActivity.EXTRA_RETURN_ORDER_CODE))
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
         finish()
     }

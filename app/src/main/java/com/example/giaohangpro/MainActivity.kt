@@ -70,6 +70,7 @@ internal val MoneyGreen = Color(0xFF168A45)
 
 class MainActivity : ComponentActivity() {
     companion object {
+        internal const val EXTRA_RETURN_ORDER_CODE = "com.example.giaohangpro.RETURN_ORDER_CODE"
         internal const val EXTRA_FOCUS_CUSTOMER_PHONE = "com.example.giaohangpro.FOCUS_CUSTOMER_PHONE"
     }
 
@@ -79,6 +80,7 @@ class MainActivity : ComponentActivity() {
         if (intent == null || intent.getStringExtra(EXTRA_FOCUS_CUSTOMER_PHONE).isNullOrBlank()) return
         customerFocusRequest = android.content.Intent(intent)
         intent.removeExtra(EXTRA_FOCUS_CUSTOMER_PHONE)
+        intent.removeExtra(EXTRA_RETURN_ORDER_CODE)
     }
 
     override fun onNewIntent(intent: android.content.Intent) {
@@ -250,7 +252,8 @@ fun GiaoHangApp(
             ?: return@LaunchedEffect
         val customer = vm.findCustomerByPhone(phone)
         if (customer != null) {
-            returnOrderCode = null
+            val orderCode = customerFocusRequest?.getStringExtra(MainActivity.EXTRA_RETURN_ORDER_CODE)
+            returnOrderCode = orderCode?.takeIf { code -> vm.orders.any { it.code == code } }
             returnOrderCustomerId = null
             selectedCustomerId = customer.id
             tab = Tab.CUSTOMERS

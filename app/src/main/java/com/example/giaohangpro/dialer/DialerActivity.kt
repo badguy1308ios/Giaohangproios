@@ -9,6 +9,7 @@ import androidx.core.view.WindowCompat
 import android.app.role.RoleManager
 import android.content.Intent
 import android.content.pm.PackageManager
+import com.example.giaohangpro.MainActivity
 import com.example.giaohangpro.R
 import android.graphics.Color
 import android.graphics.Typeface
@@ -137,8 +138,12 @@ class DialerActivity : Activity() {
             if (phone.isNotEmpty() && DialerCustomerLookup.find(this, phone) == null) {
                 showContacts(phone)
             } else if (phone.isNotEmpty()) {
-                startActivity(Intent(this, com.example.giaohangpro.MainActivity::class.java)
-                    .putExtra(com.example.giaohangpro.MainActivity.EXTRA_FOCUS_CUSTOMER_PHONE, phone)
+                val originalPhone = intent?.data?.schemeSpecificPart.orEmpty()
+                val orderCode = intent?.getStringExtra(MainActivity.EXTRA_RETURN_ORDER_CODE)
+                    ?.takeIf { DialerCustomerLookup.normalize(phone) == DialerCustomerLookup.normalize(originalPhone) }
+                startActivity(Intent(this, MainActivity::class.java)
+                    .putExtra(MainActivity.EXTRA_FOCUS_CUSTOMER_PHONE, phone)
+                    .putExtra(MainActivity.EXTRA_RETURN_ORDER_CODE, orderCode)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
             }
         }
