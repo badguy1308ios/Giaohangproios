@@ -1218,7 +1218,16 @@ fun SearchBox(value:String,onValueChange:(String)->Unit,onClear:()->Unit,onQrCli
     OutlinedTextField(
         value=value,onValueChange=onValueChange,modifier=Modifier.fillMaxWidth().heightIn(min=52.dp),
         placeholder={Text("Tìm mã đơn, tên, COD...",color=TextGray,fontSize=14.sp,maxLines=1)},
-        leadingIcon={Box(Modifier.size(38.dp).clip(RoundedCornerShape(10.dp)).background(Orange).clickable{onQrClick()},contentAlignment=Alignment.Center){Icon(Icons.Default.QrCodeScanner,"Quét QR",tint=Color.White,modifier=Modifier.size(23.dp))}},
+        leadingIcon = {
+            IconButton(onClick = onQrClick, modifier = Modifier.size(48.dp)) {
+                Box(
+                    Modifier.size(38.dp).clip(RoundedCornerShape(10.dp)).background(Orange),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Default.QrCodeScanner, "Quét QR", tint = Color.White, modifier = Modifier.size(23.dp))
+                }
+            }
+        },
         trailingIcon={if(value.isNotBlank()) IconButton(onClick=onClear){Icon(Icons.Default.Close,"Xóa",tint=TextGray,modifier=Modifier.size(20.dp))}},
         shape=RoundedCornerShape(14.dp),singleLine=true,
         colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=Orange,unfocusedBorderColor=Border,focusedContainerColor=Color(0xFFF7F5F2),unfocusedContainerColor=Color(0xFFF7F5F2),cursorColor=OrangeDark))
