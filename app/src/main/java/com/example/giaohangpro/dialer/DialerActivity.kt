@@ -87,6 +87,14 @@ class DialerActivity : Activity() {
         refreshCustomer()
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        number.setText(intent.data?.schemeSpecificPart.orEmpty())
+        number.setSelection(number.text.length)
+        showKeypad()
+    }
+
     override fun onResume() {
         super.onResume()
         if (::defaultDialerButton.isInitialized) refreshDefaultDialerState()
