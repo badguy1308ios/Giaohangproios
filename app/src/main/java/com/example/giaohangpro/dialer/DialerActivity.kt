@@ -19,10 +19,12 @@ import android.os.Bundle
 import android.provider.ContactsContract
 import android.telecom.TelecomManager
 import android.text.InputType
+import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import androidx.core.app.ActivityCompat
 
@@ -54,9 +56,15 @@ class DialerActivity : Activity() {
     private lateinit var keypadScreen: View
     private var recentScreen: DialerRecentsView? = null
     private lateinit var number: EditText
-    private lateinit var customerCard: LinearLayout
-    private lateinit var customerName: TextView
-    private lateinit var customerAddress: TextView
+    private class SavedNumberCard(val view: View, val name: TextView) {
+        fun show(value: String?) {
+            name.text = value.orEmpty()
+            view.visibility = if (value == null) View.GONE else View.VISIBLE
+        }
+    }
+
+    private lateinit var customerCard: SavedNumberCard
+    private lateinit var androidContactCard: SavedNumberCard
     private lateinit var defaultDialerButton: TextView
     private var pendingCallNumber: String? = null
     private var openContactsAfterPermission = false
@@ -102,63 +110,24 @@ class DialerActivity : Activity() {
             gravity = Gravity.CENTER
             setPadding(dp(16), dp(16), dp(16), dp(8))
         }
-        root.addView(content, LinearLayout.LayoutParams(-1, 0, 1f))
+        root.addView(ScrollView(this).apply {
+            isFillViewport = true
+            isVerticalScrollBarEnabled = false
+            addView(content, android.widget.FrameLayout.LayoutParams(-1, -2))
+        }, LinearLayout.LayoutParams(-1, 0, 1f))
 
-        customerCard = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(12), dp(10), dp(12), dp(10))
-            background = rounded(CARD, dp(12).toFloat(), BORDER, dp(1))
-            visibility = View.GONE
+        customerCard = savedNumberCard("Khách hàng Giao Hàng Pro", 0xFFFFD0A8.toInt(), BRAND_DARK) {
+            openSavedCustomer()
         }
-
-        val avatar = icon(R.drawable.dialer_person, Color.WHITE).apply {
-            val inset = dp(10)
-            setPadding(inset, inset, inset, inset)
-            background = rounded(Color.rgb(147, 183, 230), dp(28).toFloat())
+        androidContactCard = savedNumberCard("Danh bạ Android", 0xFFCAD5E2.toInt(), 0xFF305A82.toInt()) {
+            val phone = number.text.toString().trim()
+            if (phone.isNotEmpty()) showContacts(phone)
         }
-        customerCard.addView(avatar, LinearLayout.LayoutParams(dp(54), dp(54)))
-
-        val customerTextWrap = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(12), 0, dp(6), 0)
+        for (card in listOf(customerCard, androidContactCard)) {
+            content.addView(card.view, LinearLayout.LayoutParams(-1, -2).apply {
+                bottomMargin = dp(7)
+            })
         }
-        customerName = TextView(this).apply {
-            textSize = 17f
-            setTextColor(TEXT)
-            setTypeface(typeface, Typeface.BOLD)
-        }
-        customerAddress = TextView(this).apply {
-            textSize = 13f
-            setTextColor(MUTED)
-            maxLines = 2
-        }
-        customerName.setOnClickListener {
-            val phone = number.text?.toString()?.trim().orEmpty()
-            if (phone.isNotEmpty() && DialerCustomerLookup.find(this, phone) == null) {
-                showContacts(phone)
-            } else if (phone.isNotEmpty()) {
-                val originalPhone = intent?.data?.schemeSpecificPart.orEmpty()
-                val orderCode = intent?.getStringExtra(MainActivity.EXTRA_RETURN_ORDER_CODE)
-                    ?.takeIf { DialerCustomerLookup.normalize(phone) == DialerCustomerLookup.normalize(originalPhone) }
-                startActivity(Intent(this, MainActivity::class.java)
-                    .putExtra(MainActivity.EXTRA_FOCUS_CUSTOMER_PHONE, phone)
-                    .putExtra(MainActivity.EXTRA_RETURN_ORDER_CODE, orderCode)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
-            }
-        }
-        customerTextWrap.addView(customerName, LinearLayout.LayoutParams(-1, -2))
-        customerTextWrap.addView(customerAddress)
-        customerCard.addView(customerTextWrap, LinearLayout.LayoutParams(0, -2, 1f))
-
-        customerCard.addView(icon(R.drawable.dialer_pin, Color.rgb(12, 113, 190)).apply {
-            val inset = dp(6)
-            setPadding(inset, inset, inset, inset)
-        }, LinearLayout.LayoutParams(dp(38), dp(38)))
-
-        content.addView(customerCard, LinearLayout.LayoutParams(-1, -2).apply {
-            bottomMargin = dp(12)
-        })
 
         number = EditText(this).apply {
             textSize = 28f
@@ -361,30 +330,66 @@ class DialerActivity : Activity() {
         number.text.insert(start, digit)
     }
 
+    private fun savedNumberCard(source: String, labelFill: Int, labelText: Int, onClick: () -> Unit): SavedNumberCard {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(12), dp(7), dp(12), dp(7))
+            background = rounded(0xFFF6EEE0.toInt(), dp(12).toFloat(), BORDER, dp(1))
+            visibility = View.GONE
+        }
+        row.addView(icon(R.drawable.dialer_person, Color.WHITE).apply {
+            val inset = dp(8)
+            setPadding(inset, inset, inset, inset)
+            background = rounded(0xFF2176D7.toInt(), dp(24).toFloat())
+        }, LinearLayout.LayoutParams(dp(42), dp(42)))
+
+        val name = TextView(this).apply {
+            textSize = 17f
+            setTextColor(TEXT)
+            setTypeface(typeface, Typeface.BOLD)
+            setSingleLine(true)
+            ellipsize = TextUtils.TruncateAt.END
+            setOnClickListener { onClick() }
+        }
+        row.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), 0, 0, 0)
+            addView(name, LinearLayout.LayoutParams(-1, -2))
+            addView(TextView(this@DialerActivity).apply {
+                text = source
+                textSize = 12f
+                setTextColor(labelText)
+                setTypeface(typeface, Typeface.BOLD)
+                background = rounded(labelFill, dp(6).toFloat())
+                setPadding(dp(6), dp(1), dp(6), dp(1))
+            }, LinearLayout.LayoutParams(-2, -2))
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        return SavedNumberCard(row, name)
+    }
+
+    private fun openSavedCustomer() {
+        val phone = number.text.toString().trim()
+        if (phone.isEmpty()) return
+        val originalPhone = intent?.data?.schemeSpecificPart.orEmpty()
+        val orderCode = intent?.getStringExtra(MainActivity.EXTRA_RETURN_ORDER_CODE)
+            ?.takeIf { DialerCustomerLookup.normalize(phone) == DialerCustomerLookup.normalize(originalPhone) }
+        startActivity(Intent(this, MainActivity::class.java)
+            .putExtra(MainActivity.EXTRA_FOCUS_CUSTOMER_PHONE, phone)
+            .putExtra(MainActivity.EXTRA_RETURN_ORDER_CODE, orderCode)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+    }
+
     private fun refreshCustomer() {
         if (!::customerCard.isInitialized || !::number.isInitialized) return
         val phone = number.text?.toString().orEmpty()
-
         val customer = DialerCustomerLookup.find(this, phone)
-        if (customer != null) {
-            customerName.text = customer.name.ifBlank { "Khách hàng GiaoHangPro" }
-            customerAddress.text = customer.address
-            customerCard.visibility = View.VISIBLE
-            return
-        }
+        val contact = if (ActivityCompat.checkSelfPermission(this, Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED)
+            SystemContactLookup.findByPhone(this, phone)
+        else null
 
-        if (ActivityCompat.checkSelfPermission(this, Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED) {
-            val contact = SystemContactLookup.findByPhone(this, phone)
-            if (contact != null) {
-                customerName.text = contact.name.ifBlank { "Liên hệ" }
-                customerAddress.text = contact.phone
-                customerCard.visibility = View.VISIBLE
-            } else {
-                customerCard.visibility = View.GONE
-            }
-        } else {
-            customerCard.visibility = View.GONE
-        }
+        customerCard.show(customer?.name?.ifBlank { "Khách hàng Giao Hàng Pro" })
+        androidContactCard.show(contact?.name?.ifBlank { "Liên hệ" })
     }
 
     private fun maybeRequestDefaultDialerOnFirstOpen() {
