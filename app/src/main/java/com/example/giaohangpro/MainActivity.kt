@@ -26,6 +26,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -233,7 +234,7 @@ fun GiaoHangApp(
     customerFocusRequest: android.content.Intent? = null,
     onCustomerFocusHandled: () -> Unit = {}
 ) {
-    var tab by remember { mutableStateOf(Tab.MAP) }
+    var tab by rememberSaveable { mutableStateOf(Tab.MAP) }
     var screen by remember { mutableStateOf(AppScreen.MAIN) }
     var selectedCustomerId by remember { mutableStateOf<Long?>(null) }
     var formIsNew by remember { mutableStateOf(false) }
