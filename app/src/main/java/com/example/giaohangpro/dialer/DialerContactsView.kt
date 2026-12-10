@@ -23,6 +23,7 @@ import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.TextView
 import android.widget.Toast
+import androidx.core.view.doOnNextLayout
 import androidx.core.widget.doAfterTextChanged
 import java.text.Collator
 import java.util.Locale
@@ -146,8 +147,17 @@ internal class DialerContactsView(
         focusedId = contacts.firstOrNull { number in it.numbers }?.id
         if (search.text.isNotEmpty()) search.text.clear()
         else render()
-        val index = rows.indexOfFirst { it.contact != null && it.contact.id == focusedId }
-        if (index >= 0) list.setSelection(index)
+        val targetId = focusedId ?: return
+        // Let ListView lay out the newly published rows before positioning the match.
+        list.doOnNextLayout {
+            list.post {
+                if (!disposed && focusedId == targetId && search.text.isEmpty()) {
+                    val index = rows.indexOfFirst { it.contact?.id == targetId }
+                    if (index >= 0) list.setSelectionFromTop(index, dp(8))
+                }
+            }
+        }
+        list.requestLayout()
     }
 
     fun load() {
