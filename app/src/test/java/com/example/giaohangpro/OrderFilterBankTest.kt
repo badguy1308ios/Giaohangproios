@@ -76,11 +76,13 @@ class OrderFilterBankTest {
         assertTrue(deleted.none { it.bankPending })
     }
 
-    @Test fun mapGroupingExcludesBankEvenAfterManualRedelivery() {
+    @Test fun mapGroupingIncludesBankOrderAfterManualRedeliveryWithoutClearingBank() {
         val bank = orderWithManualRedelivery(orderWithBankToggled(order))
         val pending = order.copy(code = "B")
         val groups = buildDeliveryGroups(listOf(bank, pending), emptyList())
-        assertEquals(2, groups.size)
-        assertEquals(listOf("A", "B"), groups.filterNot { g -> g.orders.all(::isOrderDelivered) }.flatMap { it.orders }.map { it.code })
+        val routeOrders = groups.filterNot { g -> g.orders.all(::isOrderDelivered) }.flatMap { it.orders }
+        assertEquals(listOf("A", "B"), routeOrders.map { it.code })
+        assertTrue(routeOrders.first { it.code == "A" }.bankPending)
+        assertFalse(routeOrders.first { it.code == "A" }.locallyDelivered)
     }
 }
