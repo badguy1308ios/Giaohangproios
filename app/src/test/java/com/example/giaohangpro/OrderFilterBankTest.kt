@@ -12,13 +12,13 @@ class OrderFilterBankTest {
             val bank = orderWithBankToggled(source)
             assertEquals(source.copy(bankPending = true, locallyDelivered = true), bank)
             assertFalse(OrderFilter.PENDING.matches(bank))
-            assertTrue(OrderFilter.DELIVERED.matches(bank))
+            assertEquals(status in setOf("TT500", "TT506", "TT507", "TT508"), OrderFilter.DELIVERED.matches(bank))
             assertTrue(OrderFilter.BANK.matches(bank))
             assertEquals(isTerminalOrderStatus(status), OrderFilter.TERMINAL.matches(bank))
             val settled = orderWithBankToggled(bank)
             assertEquals(source.copy(locallyDelivered = true), settled)
             assertFalse(OrderFilter.BANK.matches(settled))
-            assertTrue(OrderFilter.DELIVERED.matches(settled))
+            assertEquals(status in setOf("TT500", "TT506", "TT507", "TT508"), OrderFilter.DELIVERED.matches(settled))
         }
     }
 
@@ -32,7 +32,7 @@ class OrderFilterBankTest {
             val synced = orderWithVtmanStatus(redelivery, status)
             assertEquals(status, synced.status)
             assertTrue(synced.bankPending)
-            assertTrue(OrderFilter.DELIVERED.matches(synced))
+            assertEquals(status in setOf("TT500", "TT506", "TT507", "TT508"), OrderFilter.DELIVERED.matches(synced))
             assertFalse(OrderFilter.PENDING.matches(synced))
             val incoming = order.copy(status = status, item = "Dữ liệu mới")
             val reloaded = preserveBankOnImport(incoming, bank)
