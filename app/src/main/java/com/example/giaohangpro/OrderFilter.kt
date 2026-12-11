@@ -1,7 +1,7 @@
 package com.example.giaohangpro
 
-// Bank vẫn được xem là đã thu tiền để giữ nút Giao lại cho người dùng chủ động thao tác.
-internal fun isOrderDelivered(order: Order): Boolean = order.locallyDelivered || order.bankPending
+// Chỉ trạng thái giao cục bộ quyết định đơn đã giao; Bank là cờ độc lập và phải được giữ khi mở giao lại.
+internal fun isOrderDelivered(order: Order): Boolean = order.locallyDelivered
 
 internal enum class OrderFilter(val label: String) {
     PENDING("Chưa giao"), DELIVERED("Đã giao"), TERMINAL("505 & 515"), BANK("Bank"), ALL("Toàn bộ");
@@ -23,7 +23,7 @@ internal fun orderWithBankToggled(order: Order): Order =
 // Reloading an existing waybill must never clear the user's pending payment mark.
 internal fun preserveBankOnImport(incoming: Order, existing: Order): Order =
     incoming.copy(bankPending = existing.bankPending,
-        locallyDelivered = incoming.locallyDelivered || existing.bankPending)
+        locallyDelivered = incoming.locallyDelivered || (existing.bankPending && existing.locallyDelivered))
 
 internal fun filterDeliveryGroups(groups: List<DeliveryGroup>, filter: OrderFilter): List<DeliveryGroup> =
     groups.mapNotNull { group ->
