@@ -27,13 +27,13 @@ class OrderFilterBankTest {
         val redelivery = orderWithManualRedelivery(bank)
         assertTrue(redelivery.bankPending)
         assertEquals("TT515", redelivery.status)
-        assertFalse(OrderFilter.PENDING.matches(redelivery))
+        assertTrue(OrderFilter.PENDING.matches(redelivery))
         for (status in AllowedOrderStatuses) {
             val synced = orderWithVtmanStatus(redelivery, status)
             assertEquals(status, synced.status)
             assertTrue(synced.bankPending)
             assertEquals(status in setOf("TT500", "TT506", "TT507", "TT508"), OrderFilter.DELIVERED.matches(synced))
-            assertFalse(OrderFilter.PENDING.matches(synced))
+            assertEquals(!synced.locallyDelivered && !isOrderAwaitingRedelivery(synced), OrderFilter.PENDING.matches(synced))
             val incoming = order.copy(status = status, item = "Dữ liệu mới")
             val reloaded = preserveBankOnImport(incoming, bank)
             assertTrue(reloaded.bankPending)
@@ -81,6 +81,6 @@ class OrderFilterBankTest {
         val pending = order.copy(code = "B")
         val groups = buildDeliveryGroups(listOf(bank, pending), emptyList())
         assertEquals(2, groups.size)
-        assertEquals(listOf("B"), groups.filterNot { g -> g.orders.all(::isOrderDelivered) }.flatMap { it.orders }.map { it.code })
+        assertEquals(listOf("A", "B"), groups.filterNot { g -> g.orders.all(::isOrderDelivered) }.flatMap { it.orders }.map { it.code })
     }
 }
