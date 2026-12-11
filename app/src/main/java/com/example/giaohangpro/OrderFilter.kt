@@ -1,5 +1,6 @@
 package com.example.giaohangpro
 
+// Bank vẫn được xem là đã thu tiền để giữ nút Giao lại cho người dùng chủ động thao tác.
 internal fun isOrderDelivered(order: Order): Boolean = order.locallyDelivered || order.bankPending
 
 internal enum class OrderFilter(val label: String) {
@@ -7,7 +8,8 @@ internal enum class OrderFilter(val label: String) {
 
     fun matches(order: Order): Boolean = when (this) {
         PENDING -> !isOrderDelivered(order) && !isOrderAwaitingRedelivery(order)
-        DELIVERED -> isOrderDelivered(order)
+        // Bộ lọc Đã giao chỉ dựa trên mã trạng thái VTMan; 505/515 thuộc bộ lọc TERMINAL.
+        DELIVERED -> normalizeOrderStatus(order.status) in setOf("TT500", "TT506", "TT507", "TT508")
         TERMINAL -> isTerminalOrderStatus(order.status)
         BANK -> order.bankPending
         ALL -> true
