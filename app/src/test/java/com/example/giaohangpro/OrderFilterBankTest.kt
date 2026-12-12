@@ -6,6 +6,19 @@ import org.junit.Test
 class OrderFilterBankTest {
     private val order = Order("A", "Khách", "0901234567", "Đường 1", "Hàng", "100000đ", emptyList())
 
+
+    @Test fun deliveredFilterRequiresBothAllowedStatusAndDeliveredFlag() {
+        val deliveredStatuses = setOf("TT500", "TT506", "TT507", "TT508")
+        for (status in AllowedOrderStatuses) {
+            val notDelivered = order.copy(status = status, locallyDelivered = false)
+            assertFalse("Chưa giao không được vào Đã giao: $status", OrderFilter.DELIVERED.matches(notDelivered))
+            assertTrue("Đơn chưa giao vẫn ở Chưa giao: $status", OrderFilter.PENDING.matches(notDelivered))
+
+            val delivered = order.copy(status = status, locallyDelivered = true)
+            assertEquals(status in deliveredStatuses, OrderFilter.DELIVERED.matches(delivered))
+        }
+    }
+
     @Test fun bankTogglePreservesEveryVtmanStatusAndOnlySecondTapClearsIt() {
         for (status in AllowedOrderStatuses) {
             val source = order.copy(status = status)
