@@ -8,8 +8,8 @@ internal enum class OrderFilter(val label: String) {
 
     fun matches(order: Order): Boolean = when (this) {
         PENDING -> !isOrderDelivered(order) && !isOrderAwaitingRedelivery(order)
-        // Bộ lọc Đã giao chỉ dựa trên mã trạng thái VTMan; 505/515 thuộc bộ lọc TERMINAL.
-        DELIVERED -> normalizeOrderStatus(order.status) in setOf("TT500", "TT506", "TT507", "TT508")
+        // Chỉ lọc Đã giao khi vừa đúng mã trạng thái, vừa được đánh dấu đã giao thực tế.
+        DELIVERED -> isOrderDelivered(order) && normalizeOrderStatus(order.status) in setOf("TT500", "TT506", "TT507", "TT508")
         TERMINAL -> isTerminalOrderStatus(order.status)
         BANK -> order.bankPending
         ALL -> true
