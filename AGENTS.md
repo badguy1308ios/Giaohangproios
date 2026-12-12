@@ -7,6 +7,13 @@
 - Đọc lại toàn bộ file `AGENTS.md` này trước khi bắt đầu sửa code, kể cả khi tiếp tục công việc ở phiên mới.
 - Xác định đúng yêu cầu hiện tại, phần code liên quan và phạm vi thay đổi tối thiểu cần thiết.
 
+## Bắt buộc đọc ngữ cảnh dự án
+
+- Ngay khi bắt đầu một phiên làm việc mới, sau khi đọc `AGENTS.md`, phải mở và đọc toàn bộ file `NguCanh.md` ở thư mục gốc repository trước khi phân tích, trả lời yêu cầu kỹ thuật hoặc sửa bất kỳ file nào.
+- `NguCanh.md` là tài liệu bàn giao ngữ cảnh dự án chính thức: chứa mục tiêu, kiến trúc, nghiệp vụ đã chốt, các quyết định trước đây, lỗi tồn đọng và trạng thái công việc. Không được bỏ qua chỉ vì file không có tên `AGENTS.md`.
+- Nếu `NguCanh.md` không tồn tại, không đọc được hoặc nội dung không đầy đủ, phải báo rõ cho Hải và hỏi/tra cứu phần ngữ cảnh còn thiếu; không tự suy đoán các quyết định cũ.
+- Khi bắt đầu phiên mới, phải đối chiếu yêu cầu hiện tại với cả hai tài liệu. Nếu có điểm mâu thuẫn, không tự chọn một cách hiểu; nêu rõ mâu thuẫn và hỏi Hải.
+
 ## Điều kiện thực hiện
 
 - Không thay đổi code hoặc hành vi đang chạy tốt nằm ngoài yêu cầu của Hải.
