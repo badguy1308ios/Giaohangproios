@@ -117,18 +117,20 @@ object VtmanFixedBlockParser {
             }
             .toList()
 
-        if (rowValues.size < 4) return null
-        val service = rowValues.drop(4)
+        val shopMissing = rowValues.size >= 3 && addressHintRegex.containsMatchIn(rowValues[1])
+        if (rowValues.size < if (shopMissing) 3 else 4) return null
+        val fieldOffset = if (shopMissing) 0 else 1
+        val service = rowValues.drop(4 - fieldOffset)
             .flatMap(::extractPositionedServiceCodes)
             .distinct()
             .joinToString(" ")
 
         return VtmanOrderRecord(
             waybill = expectedWaybill,
-            shop = rowValues[0],
-            customer = rowValues[1],
-            address = rowValues[2],
-            goods = rowValues[3],
+            shop = if (shopMissing) "" else rowValues[0],
+            customer = rowValues[fieldOffset],
+            address = rowValues[fieldOffset + 1],
+            goods = rowValues[fieldOffset + 2],
             service = service,
             status = status,
             cod = cod
