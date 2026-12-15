@@ -96,6 +96,19 @@ class VtmanIconBlockParserTest {
     @Test fun wrongWaybillCannotBeParsed() {
         assertNull(VtmanIconBlockParser.parse(snapshot(), "154069642893"))
     }
+    @Test fun missingShopTextDoesNotShiftFollowingIconFieldsOrBlockExport() {
+        val nodes = snapshot().map { node ->
+            if (node.top in 160..219 && node.text.isNotBlank()) node.copy(text = "") else node
+        }
+        val record = VtmanIconBlockParser.parse(nodes, code)!!
+        assertEquals("", record.shop)
+        assertEquals("Thành công", record.customer)
+        assertEquals("đường d33, tại - Khu Dân Cư Lộc An X. Lộc An - H. Long Thành - T. Đồng Nai", record.address)
+        assertEquals("VIÊN Xương khớp hộp lớn", record.goods)
+        assertEquals("COD,PXD", record.service)
+        assertEquals("350,000đ", record.cod)
+    }
+
     @Test fun missingTextIsLeftEmptyWithoutAnIconCountFailure() {
         val nodes = snapshot().map { if (it.text == "Thành công") it.copy(text = "") else it }
         val record = VtmanIconBlockParser.parse(nodes, code)!!
