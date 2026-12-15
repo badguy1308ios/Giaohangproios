@@ -118,9 +118,9 @@ object VtmanFixedBlockParser {
             .toList()
 
         val shopMissing = rowValues.size >= 3 && addressHintRegex.containsMatchIn(rowValues[1])
-        if (rowValues.size < if (shopMissing) 3 else 4) return null
+        if (rowValues.size < (if (shopMissing) 3 else 4)) return null
         val fieldOffset = if (shopMissing) 0 else 1
-        val service = rowValues.drop(4 - fieldOffset)
+        val service = rowValues.drop(fieldOffset + 3)
             .flatMap(::extractPositionedServiceCodes)
             .distinct()
             .joinToString(" ")
