@@ -189,7 +189,7 @@ object VtmanFixedBlockParser {
                 it in serviceLines
         }
         val addressIndex = content.indices.firstOrNull { index ->
-            addressHintRegex.containsMatchIn(content[index]) && contentBefore(index).size >= 2
+            addressHintRegex.containsMatchIn(content[index]) && contentBefore(index).isNotEmpty()
         } ?: -1
 
         val beforeAddress: List<String> =
