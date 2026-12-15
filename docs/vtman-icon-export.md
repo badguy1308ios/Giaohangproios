@@ -4,7 +4,7 @@ Agreed with Hải: search the exact waybill; one filtered card, no scrolling, sh
 fits on one line. Count the image elements on the LEFT of this card from top to
 bottom. Read the text to their right in this order:
 
-1. Shop
+1. Shop (optional; if the row/icon has no text, keep shop empty and continue)
 2. Recipient
 3. Address (all lines)
 4. Goods (all lines)
@@ -16,8 +16,11 @@ count once. Positions after number five are ignored. Text is collected until
 the next icon's row begins; merged parent labels are not repeated alongside
 child text. The call icon on the right and images outside the card are excluded.
 
-The existing checks for the correct waybill, stable content and missing actual
-required data remain. Service is optional both while parsing and when saving.
+Shop is optional. A blank/missing shop label must never block or pause the order:
+continue mapping recipient, address, goods, optional service, COD/status and the
+recipient phone. Do not shift later fields into the shop slot. Service is also
+optional both while parsing and when saving. The exact waybill, stable card,
+recipient, address, goods, status and COD checks remain.
 No guessing field types from shop/customer names, address words or service codes.
 
 ## Resume
@@ -37,7 +40,7 @@ coordinates and detect the real call icon from the next filtered card.
 
 Parser fixtures cover different icon positions and sizes, nested/extra images,
 flat accessibility trees, multiline/single-node addresses, identical names,
-absent/empty service, and images outside the order. Queue tests cover retaining
+missing shop text, absent/empty service, and images outside the order. Queue tests cover retaining
 X/Y and the current waybill after failure, discarding partial data for a retry,
 a new queue, and saving an order without service.
 
