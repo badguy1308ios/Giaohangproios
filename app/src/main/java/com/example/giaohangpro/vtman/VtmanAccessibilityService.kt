@@ -476,7 +476,6 @@ class VtmanAccessibilityService : AccessibilityService() {
             val missing = buildList {
                 if (rec == null) add("icon bên trái thẻ đơn (trợ năng thấy ${elements.count { it.image }} phần tử ảnh)")
                 else {
-                    if (rec.shop.isBlank()) add("tên shop")
                     if (rec.customer.isBlank()) add("tên khách")
                     if (rec.address.isBlank()) add("địa chỉ")
                     if (rec.goods.isBlank()) add("hàng hóa")
