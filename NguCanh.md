@@ -140,6 +140,15 @@ Quy tắc đã mô tả:
 - Không thay đổi luồng đang chạy tốt khi sửa một lỗi đơn lẻ.
 - Tài liệu liên quan: `docs/vtman-icon-export.md`, `docs/vtman-success-shop-fix.md`, `docs/vtman-in-app-phone-picker-fix.md`, `docs/vtman-hyphenated-waybills.md`.
 
+#### Quy tắc Auto Export / VTMAN Export bổ sung — 15/12/2026
+
+- Shop là trường tùy chọn. Nếu icon/hàng Shop không có chữ hoặc không có dữ liệu Shop, để `shop = ""` và tiếp tục đọc các trường sau; tuyệt đối không chờ Shop hoặc treo/dừng cả MVĐ chỉ vì thiếu Shop.
+- Không được dịch chuyển dữ liệu sang sai cột: Người nhận, Địa chỉ, Hàng hóa, Dịch vụ (nếu có), COD/trạng thái và SĐT vẫn phải được đọc theo đúng vị trí/nguồn tương ứng.
+- Dịch vụ tiếp tục là trường tùy chọn như quy tắc cũ. SĐT vẫn được lấy qua luồng gọi hiện có.
+- Các trường vẫn cần kiểm tra theo logic hiện hành: đúng MVĐ, nội dung ổn định, Người nhận, Địa chỉ, Hàng hóa, Trạng thái, COD và SĐT. Chỉ bỏ điều kiện bắt buộc Shop.
+- Quy tắc áp dụng cho cả Auto Export và VTMAN Export; không thay đổi thao tác lấy/lưu danh sách MVĐ, luồng gọi/Back, trạng thái đơn hoặc dữ liệu khác.
+- Ảnh tham chiếu: MVĐ `MBCAST1597713414`, TT500, người nhận Nguyễn Đức Đạt, COD 65.000đ; hàng Shop trống nhưng các trường sau vẫn hiển thị.
+
 ### 5.6 Đồng bộ và sao lưu khách hàng
 
 - Định hướng đã thống nhất: đồng bộ thay đổi thay vì luôn xuất toàn bộ.
