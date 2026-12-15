@@ -175,6 +175,24 @@ class VtmanFixedBlockParserTest {
         assertNull(VtmanFixedBlockParser.parse(listOf("Gạch phát offline", "Không có dữ liệu"), waybill))
     }
 
+    @Test fun textOrderWithoutShopStillFindsRecipientAndAddress() {
+        val result = VtmanFixedBlockParser.parse(
+            listOf(
+                waybill, "TT500 65,000 đ", "Nguyễn Đức Đạt",
+                "Đường D19 N15 tái định cư Lộc An, Xã Lộc An, Huyện Long Thành, Đồng Nai",
+                "Sim thẻ Wintel Sim điện thoại. Sự cố liên hệ người gửi. Yêu cầu giao tận tay người nhậnkh.vtp",
+                ",COD", "Thành công"
+            ),
+            waybill
+        )!!
+        assertEquals("", result.shop)
+        assertEquals("Nguyễn Đức Đạt", result.customer)
+        assertEquals("Đường D19 N15 tái định cư Lộc An, Xã Lộc An, Huyện Long Thành, Đồng Nai", result.address)
+        assertEquals("Sim thẻ Wintel Sim điện thoại. Sự cố liên hệ người gửi. Yêu cầu giao tận tay người nhậnkh.vtp", result.goods)
+        assertEquals("COD", result.service)
+        assertEquals("65,000đ", result.cod)
+    }
+
     @Test fun missingFieldsStayMissingInsteadOfInventingValues() {
         val result = VtmanFixedBlockParser.parse(listOf(waybill, "TT500"), waybill)!!
         assertEquals("", result.customer)
