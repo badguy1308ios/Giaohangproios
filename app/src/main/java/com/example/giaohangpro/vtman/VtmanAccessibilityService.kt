@@ -468,7 +468,7 @@ class VtmanAccessibilityService : AccessibilityService() {
 
         val card = VtmanIconBlockParser.parseCard(elements, mv)
         val rec = card?.record
-        if (rec==null || rec.shop.isBlank() || rec.customer.isBlank() || rec.address.isBlank() ||
+        if (rec==null || rec.customer.isBlank() || rec.address.isBlank() ||
             rec.goods.isBlank() || rec.status.isBlank() || rec.cod.isBlank()) {
             if (System.currentTimeMillis()<resultDeadline) { schedule(250); return }
             // A matching order is visible. A parsing failure is not an empty result:
