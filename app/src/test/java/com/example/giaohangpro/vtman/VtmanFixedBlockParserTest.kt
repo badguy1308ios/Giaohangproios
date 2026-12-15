@@ -99,6 +99,27 @@ class VtmanFixedBlockParserTest {
         assertEquals("120,000đ", result.cod)
     }
 
+    @Test fun positionedOrderWithoutShopStillReadsRecipientAddressGoodsAndService() {
+        val code = "MBCAST1597713414"
+        val result = VtmanFixedBlockParser.parsePositioned(
+            listOf(
+                positioned("$code TT500 65,000 đ", 460, 28, 650),
+                positioned("Nguyễn Đức Đạt", 585),
+                positioned("Đường D19 N15 tái định cư Lộc An, Xã Lộc An, Huyện Long Thành, Đồng Nai", 645),
+                positioned("Sim thẻ Wintel Sim điện thoại. Sự cố liên hệ người gửi. Yêu cầu giao tận tay người nhậnkh.vtp", 730),
+                positioned(",COD", 835),
+                positioned("Thành công", 900)
+            ),
+            code
+        )!!
+        assertEquals("", result.shop)
+        assertEquals("Nguyễn Đức Đạt", result.customer)
+        assertEquals("Đường D19 N15 tái định cư Lộc An, Xã Lộc An, Huyện Long Thành, Đồng Nai", result.address)
+        assertEquals("Sim thẻ Wintel Sim điện thoại. Sự cố liên hệ người gửi. Yêu cầu giao tận tay người nhậnkh.vtp", result.goods)
+        assertEquals("COD", result.service)
+        assertEquals("65,000đ", result.cod)
+    }
+
     @Test fun positionedServiceRowIsOptional() {
         val code = "ECOSGN0261K09628"
         val result = VtmanFixedBlockParser.parsePositioned(
